@@ -129,8 +129,9 @@ def test_kifu_result_without_detail_parses_to_none():
     assert (parsed["result"], parsed["result_detail"]) == ("DRAW", None)
 
 
-def test_usi_specification_color_contract():
-    canonical = Path(__file__).resolve().parents[1] / "doc" / "USI.md"
+@pytest.mark.parametrize("name", ["USI.md", "USI.en.md"])
+def test_usi_specification_color_contract(name):
+    canonical = Path(__file__).resolve().parents[1] / "doc" / name
     text = canonical.read_text(encoding="utf-8")
     rows = re.findall(
         r"\| `([WUGRKD])` \|.*?`(?:DIAMOND|SAPPHIRE|EMERALD|RUBY|ONYX|GOLD) = (\d)`",

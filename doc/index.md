@@ -35,7 +35,7 @@
 |---|---|
 | [READMEのサービス連携](../README.md#web-apiと対戦サービスへの組み込み) | 正規局面、秘匿情報、時間・排他・永続化の分担 |
 | [Web API](web_api.md) | HTTPルート、支払いモード、状態レスポンス |
-| [USIプロトコル仕様](USI.md) | Universal Splendor Protocol。コマンド、SPN、着手記法の仕様 |
+| [USIプロトコル仕様](USI.md)（[English](USI.en.md)） | Universal Splendor Protocol。コマンド、SPN、着手記法の仕様 |
 | [棋譜](KIFU.md) | 棋譜の保存・再生形式 |
 
 ## エンジン内部開発

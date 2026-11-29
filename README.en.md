@@ -53,7 +53,7 @@ The [Japanese README](README.md) contains the complete guide; focused documents 
 | Full action space | [V2: 4869 IDs](doc/action_space_v2.md), [V3: 3133 IDs](doc/action_space_v3.md), [V5: 3049 IDs, recommended](doc/action_space_v5.md) |
 | Search | [Mate search](doc/mate_usage.md), [experimental parallel MCTS](doc/parallel_mcts_usage.md) |
 | Persistence | [Full snapshot](doc/game_snapshot.md), [observer-safe identity](doc/information_state.md), [KIFU](doc/KIFU.md) |
-| External engines | [USI (Universal Splendor Protocol) specification](doc/USI.md) |
+| External engines | [USI (Universal Splendor Protocol) specification](doc/USI.en.md) |
 | HTTP integration | [Web API](doc/web_api.md) |
 | All documents | [Documentation index](doc/index.md) |
 

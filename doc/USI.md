@@ -1,3 +1,5 @@
+[English](USI.en.md)
+
 # USI Protocol Specification
 
 > `/pay:`・`?C<id>` などの実装拡張と接続例は [README](../README.md#usiプロトコル) を参照してください。

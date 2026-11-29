@@ -1,5 +1,14 @@
 # 変更履歴 / Changelog
 
+## 未出荷：USI 仕様の英語版（2026-11-29）
+
+- `doc/USI.md` の英語版 `doc/USI.en.md` を足し、両方の先頭に互いへのリンクを置いた。英語版 README の USI 仕様のリンクと
+  `doc/index.md` から英語版にも辿れるようにした。仕様の中身は変えていない（コードブロックは訳した注釈を除いて同じ）。
+  USI の色の並びを照合するテストは英語版も読む。
+
+English: adds `doc/USI.en.md`, an English translation of the USI
+specification, with language links at the top of both versions.
+
 ## 未出荷：README を公開向けに整える（2026-11-14）
 
 - README の速度ベンチマークを、旧版との比較をやめて現行版（main `e361b6e`）の測定値だけにした。測定条件と再現手順は
