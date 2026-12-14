@@ -1,5 +1,16 @@
 # 変更履歴 / Changelog
 
+## 未出荷：CI の定期実行を opentelemetry の非推奨警告で落とさない（2026-12-14）
+
+- Python 3.10 の CI が収集で 4 件エラーになっていた。3.10 で入る最新の fastapi（0.162.x）が、opentelemetry-api 1.46 で
+  非推奨になった `opentelemetry._logs` を読み、`-W error` で例外になるため（新しい fastapi は読まない）。
+- 警告の扱いを CI の `-W error` から `pyproject.toml` の `filterwarnings` に移し、この警告だけを無視する（コマンドラインの
+  `-W error` は設定ファイルの無視より優先されるため）。手元の `python -m pytest` も CI と同じく警告をエラーにする。
+
+English: warnings-as-errors now lives in `filterwarnings` in pyproject.toml,
+which ignores the opentelemetry._logs deprecation that fastapi 0.162.x (the
+newest for Python 3.10) triggers with opentelemetry-api 1.46.
+
 ## 未出荷：USI 仕様の英語版（2026-11-29）
 
 - `doc/USI.md` の英語版 `doc/USI.en.md` を足し、両方の先頭に互いへのリンクを置いた。英語版 README の USI 仕様のリンクと

@@ -38,11 +38,11 @@ jobs:
           python -m ruff check --target-version py38 --select S csplendor
       - name: Test
         if: matrix.python-version != '3.12'
-        run: python -m pytest -W error
+        run: python -m pytest
       - name: Test with coverage gate
         if: matrix.python-version == '3.12'
         run: >-
-          python -m pytest -W error
+          python -m pytest
           --cov=csplendor --cov-report=term-missing --cov-fail-under=50
 
   package:
@@ -195,7 +195,7 @@ jobs:
       - name: Compile Python
         run: python -m compileall -q csplendor
       - name: Test Python bindings
-        run: python -m pytest -W error
+        run: python -m pytest
       - name: Configure native tests
         run: >-
           cmake -S . -B build/cross-platform
