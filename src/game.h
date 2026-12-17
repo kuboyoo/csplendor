@@ -29,7 +29,9 @@ public:
   // Upper-bound experiments: per reserved slot of the opponent, the chance that a search world keeps the true card.
   std::array<float, 3> hidden_reserve_oracle_prob{};
 
-  explicit Game(uint64_t seed = 0) { board.init(seed); }
+  explicit Game(uint64_t seed = 0, int noble_pool = NOBLE_COUNT) {
+    board.init(seed, noble_pool);
+  }
 
   // Wrap an already-complete state without the seeded deal performed by
   // Game(seed). Used by snapshot restoration, which overwrites every field.

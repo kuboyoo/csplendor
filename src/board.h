@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <random>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -388,7 +389,11 @@ public:
     bool committed_ = false;
   };
 
-  void init(uint64_t seed) {
+  // noble_pool (NOBLE_COUNT or REDUCED_NOBLE_POOL) only selects which nobles
+  // can be dealt; the cards of a seed do not depend on it.
+  void init(uint64_t seed, int noble_pool = NOBLE_COUNT) {
+    if (noble_pool != NOBLE_COUNT && noble_pool != REDUCED_NOBLE_POOL)
+      throw std::invalid_argument("noble_pool must be 10 or 12");
     reset();
     // Same stream as std::mt19937(static_cast<result_type>(seed)): the
     // engine reduces its seed modulo 2^32.
@@ -424,8 +429,9 @@ public:
     for (int i = 0; i < NOBLE_COUNT; ++i)
       all_nobles[i] = static_cast<uint8_t>(i);
     portable_mt19937_shuffle(all_nobles.begin(), all_nobles.end(), rng);
-    for (int i = 0; i < NUM_NOBLES; ++i) {
-      nobles.push_back_unchecked(all_nobles[i]);
+    for (int i = 0; nobles.size() < NUM_NOBLES; ++i) {
+      if (noble_pool == NOBLE_COUNT || in_reduced_noble_pool(all_nobles[i]))
+        nobles.push_back_unchecked(all_nobles[i]);
     }
   }
 

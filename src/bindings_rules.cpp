@@ -135,7 +135,8 @@ void bind_rules(py::module_ &m) {
       .def("__repr__", &Board::to_string);
 
   py::class_<Game>(m, "Game")
-      .def(py::init<uint64_t>(), py::arg("seed") = 0)
+      .def(py::init<uint64_t, int>(), py::arg("seed") = 0,
+           py::arg("noble_pool") = NOBLE_COUNT)
       .def("clone", &Game::clone)
       .def("clone_light", &Game::clone_light)
       .def(

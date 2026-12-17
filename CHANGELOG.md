@@ -1,5 +1,15 @@
 # 変更履歴 / Changelog
 
+## 未出荷：貴族 10 種類での対局開始（2026-12-17）
+
+- `Game(seed, noble_pool=10)` で、貴族 5（白4・赤4）と 11（青3・緑3・黒3）を配らない対局を始められる。貴族が 10 種類の
+  エンジンとの比較用。既定は 12 のままで、既存の種の対局は変わらない。10 と 12 以外は `ValueError`。
+- 12 枚を混ぜた列から 2 枚を飛ばして先頭の 3 枚を取るので、カードの並びは 12 のときと同じ。貴族の ID・行動 ID・状態の
+  符号化・スナップショットの形式は変えていない。指定は局面に残らないので、種から作り直すときは同じ値を渡す。
+
+English: `Game(seed, noble_pool=10)` starts a game that never deals nobles 5
+and 11. The default stays 12 and existing seeds are unchanged.
+
 ## 未出荷：CI の定期実行を opentelemetry の非推奨警告で落とさない（2026-12-14）
 
 - Python 3.10 の CI が収集で 4 件エラーになっていた。3.10 で入る最新の fastapi（0.162.x）が、opentelemetry-api 1.46 で

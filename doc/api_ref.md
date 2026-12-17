@@ -6,7 +6,11 @@ The `csplendor` package provides a high-level Python interface to the C++ core e
 The main class for controlling game state.
 
 ### Constructor
-- `Game(seed: int = 0)`: Initializes a new game state with an optional random seed.
+- `Game(seed: int = 0, noble_pool: int = 12)`: Initializes a new game state with an optional random seed.
+  `noble_pool=10` never deals nobles 5 (White 4, Red 4) and 11 (Blue 3, Green 3, Black 3), for comparison with
+  engines that have only the other ten. Cards are dealt exactly as with 12, and so are the nobles when the 12-noble
+  deal of that seed contains neither. Other values raise `ValueError`. The pool only affects the deal and is not
+  stored in the game or its snapshots, so recreating a game from its seed needs the same `noble_pool`.
 
 ### Properties
 - `board`: Returns the `Board` object.

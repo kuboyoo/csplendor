@@ -10,6 +10,11 @@
 
 static constexpr int NOBLE_COUNT = 12;
 
+// Size of the pool without nobles 5 (White, Red) and 11 (Blue, Green, Black),
+// for games against engines that have only the other ten.
+static constexpr int REDUCED_NOBLE_POOL = 10;
+constexpr bool in_reduced_noble_pool(int id) { return id != 5 && id != 11; }
+
 // All 12 nobles in Splendor
 // Requirement order: [White (D), Blue (S), Green (E), Red (R), Black (O)]
 constexpr Noble NOBLES[NOBLE_COUNT] = {
