@@ -835,3 +835,110 @@ def test_partial_oracle_probability_survives_a_clone():
     game = _reserved_deck_game()
     game.hidden_reserve_oracle_prob = [0.25, 0.0, 0.0]
     assert list(game.clone_light().hidden_reserve_oracle_prob) == [0.25, 0.0, 0.0]
+
+
+def _run(session):
+    while not session.all_done():
+        features, ids, offsets, slots = session.collect()
+        if len(slots) == 0:
+            break
+        session.apply(ids, offsets, *_reuse_net(features, ids, offsets, slots))
+
+
+def _root_state(session, slot=0):
+    return (session.simulations(slot), session.root_visits(slot), session.root_action_values(slot),
+            session.root_priors(slot), session.root_value(slot), session.node_count(slot))
+
+
+def _extend_session(game, simulations, batch=8):
+    config = cs.V3SearchConfig()
+    config.num_simulations = simulations
+    config.leaf_batch_size = batch
+    session = cs.V3SearchSession(config)
+    session.add_game(game, game.current_player, seed=77)
+    return session
+
+
+@pytest.mark.parametrize("position", [lambda: cs.Game(seed=31), _purchase_position, _final_reply_position])
+def test_extend_budget_stops_exactly_at_every_stage(position):
+    game = position()
+    session = _extend_session(game, 100)
+    _run(session)
+    alone = _extend_session(game, 100)
+    _run(alone)
+    assert _root_state(session) == _root_state(alone)
+    for total in (200, 400, 400, 801):
+        session.extend_budget(0, total)
+        _run(session)
+        assert session.done(0) and session.simulations(0) == total
+        assert sum(session.root_visits(0).values()) == total - 1  # the root evaluation is one
+
+
+def test_extend_budget_equals_a_larger_budget_without_leaf_batching():
+    game = _purchase_position()
+    extended = _extend_session(game, 60, batch=1)
+    _run(extended)
+    extended.extend_budget(0, 240)
+    _run(extended)
+    direct = _extend_session(game, 240, batch=1)
+    _run(direct)
+    assert _root_state(extended) == _root_state(direct)
+
+
+def test_extend_budget_does_not_depend_on_other_searches_in_between():
+    game, other = _purchase_position(), cs.Game(seed=32)
+    plain, mixed = _extend_session(game, 60), _extend_session(game, 60)
+    for session in (plain, mixed):
+        _run(session)
+    mixed.add_game(other, other.current_player, seed=1)
+    _run(mixed)
+    for session in (plain, mixed):
+        session.extend_budget(0, 180)
+    mixed.reset_game(1, other, other.current_player, 2)
+    for session in (plain, mixed):
+        _run(session)
+    assert _root_state(plain) == _root_state(mixed)
+
+
+def test_extend_budget_rejects_smaller_totals_pending_leaves_and_rollouts():
+    session = _extend_session(cs.Game(seed=31), 40)
+    with pytest.raises(ValueError):
+        session.extend_budget(0, 39)
+    with pytest.raises(IndexError):
+        session.extend_budget(1, 80)
+    features, ids, offsets, slots = session.collect()
+    with pytest.raises(RuntimeError):
+        session.extend_budget(0, 80)
+    session.apply(ids, offsets, *_reuse_net(features, ids, offsets, slots))
+    session.extend_budget(0, 80)  # mid-search, nothing pending
+    _run(session)
+    assert session.simulations(0) == 80
+
+    config = cs.V3SearchConfig()
+    config.num_simulations = 48
+    config.rollout_samples = 2
+    config.rollout_horizon = 2
+    session = cs.V3SearchSession(config)
+    game = cs.Game(seed=31)
+    session.add_game(game, game.current_player, seed=1)
+    _run(session)
+    with pytest.raises(RuntimeError):
+        session.extend_budget(0, 96)
+
+
+def test_root_visit_floor_after_an_extension_adds_to_the_current_visits():
+    game = cs.Game(seed=31)
+    session = _extend_session(game, 100)
+    _run(session)
+    before = session.root_visits(0)
+    action = min(session.root_priors(0), key=lambda a: (before.get(a, 0), a))
+    with pytest.raises(ValueError):
+        session.set_root_visit_floor(0, [action], [1])  # nothing left
+    session.extend_budget(0, 200)
+    session.set_root_visit_floor(0, [action], [60])
+    with pytest.raises(ValueError):
+        session.set_root_visit_floor(0, [action], [101])  # the previous floor stays
+    _run(session)
+    assert session.simulations(0) == 200
+    assert session.root_visits(0)[action] >= before.get(action, 0) + 60
+    assert session.root_visit_floor_allocated(0) == {action: 60}

@@ -115,6 +115,9 @@ void bind_mcts_v3(py::module_ &m) {
           py::arg("seed"), py::arg("root_noise") = false, py::arg("num_simulations") = -1,
           "Re-root the slot's tree along the played actions when possible "
           "(returns True), else reset it")
+      .def("extend_budget", &Session::extend_budget, py::arg("slot"),
+           py::arg("num_simulations"),
+           "Raise the slot's total simulation budget and continue the same tree")
       .def(
           "reused_visits",
           [](const Session &session, int slot) {

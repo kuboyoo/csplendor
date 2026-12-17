@@ -199,6 +199,11 @@ the session; `v3_semantic_group_id` keeps its V3 meaning.
 `apply()` with one worker per game. Rows are concatenated in slot order, so the
 collected batches, RNG streams and trees are identical for every thread count.
 Both calls release the GIL.
+`extend_budget(slot, num_simulations)` raises a slot's total simulation budget
+and continues the same tree. A total below the current budget raises
+`ValueError`; leaves awaiting `apply()` in that slot, or rollouts already
+started, raise `RuntimeError`. `set_root_visit_floor()` totals are checked
+against the remaining budget.
 
 ## State feature arrays
 

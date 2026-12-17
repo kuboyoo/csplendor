@@ -71,6 +71,16 @@
   場合とビット単位で同じです。節点の添字を持つのは `root_index_` と評価待ちの葉（`PendingLeaf` の `node`/`path`/`chance`、
   chance 列挙の待ち `chance_pending_`）で、評価待ちがある間は `try_advance` しないため、詰め直しの時点で付け替えが
   必要なのは `root_index_` と `Edge::child` だけです（root の訪問下限 `floors_` は行動 ID を持ち、再利用時に消します）。
+- **探索回数の延長（2026-12-17 追加）**: `extend_budget(slot, num_simulations)` は、そのスロットの上限を「始めてからの
+  合計」で `num_simulations` に上げます。木・乱数の状態・訪問数・`simulations(slot)` はそのまま続くので、800 → 1,600 → …
+  と 1 本の木を読み進め、各段でちょうど止めて結果を読めます。終局の葉は `collect()` の中でその場で数えられるため、
+  上限を大きく取って外側で止める方法では、1 手詰めのような局面で目標を大きく超えます。今の上限より小さい指定は
+  `ValueError`、そのスロットに評価待ちの葉がある間と、ロールアウトが始まった後（`rollout_samples > 0` では木が終わる
+  のと同じ `collect()` で始まる）は `RuntimeError` です。各段の終わりでバッチが上限で切れるので、延ばした探索は
+  最初から大きい上限で始めた探索と（`leaf_batch_size = 1` を除き）同じ結果になるとは限りません。
+- **root の訪問下限**: `set_root_visit_floor(slot, actions, visits)` は、各手に今の訪問数へ足して `visits` 回の訪問を
+  先に割り当てます。前の下限は置き換えます。合計が残りの探索回数（上限 − 済んだ回数）を超えると `ValueError` で、
+  前の下限が残ります。延長の後に付け直せます。
 - **辺の大きさ（2026-11-07 更新）**: 木のメモリの約 9 割は辺（`Edge`）の配列です。辺は 16 バイトで、行動 ID または
   めくれたカード ID（`key`）、子の添字（`child`）、事前確率（`prior`）と、節点の種類で意味が決まる 4 バイトを持ちます。
   4 バイトは、決定節点の辺ではノイズ前の事前確率（`clean_prior`）、chance 節点の辺では列挙しためくれの値
@@ -121,6 +131,7 @@ while not session.all_done():
     session.apply(legal_ids, offsets, priors, values)
 visits = session.root_visits(slot)          # {action_id: visits}
 q = session.root_action_values(slot)        # {action_id: root 視点の Q}
+session.extend_budget(slot, 1600)           # 同じ木を合計 1,600 回まで続ける（この後また collect/apply を回す）
 session.reset_game(slot, next_game, observer, seed)
 # 木の再利用: 前回の root から指された V5 ID の列を渡す。失敗時は reset_game と同じ。
 reused = session.advance_game(slot, next_game, played_since_root, observer, seed)
@@ -138,6 +149,8 @@ nodes = session.node_count(slot)            # 再利用後は新しい root の�
 二段階選択、不正な観測者の拒否、`num_threads` を変えても同じ探索結果になること、
 木の再利用で詰め直したあとの root 統計・続きの探索が詰め直す前の実装（a00c5f2）の記録とビット一致すること
 （`tests/data/v3_reuse_golden_a00c5f2.json`）。
+上限の延長が各段でちょうど止まり（すべての手が終局する局面を含む）、葉のバッチ 1 では最初から大きい上限で始めた探索と
+ビット一致すること。
 `tests/v3_reuse_compact_unit.cpp`: 再利用後の `node_count()` が新しい root から辿れる節点数に一致して旧木より小さいこと、
 詰め直した部分木が旧木の同じ部分木と（添字以外）同一であること。
 `tests/v3_session_parallel_unit.cpp`: スレッド数 1/2/4/16 で全バッチと木がビット一致すること

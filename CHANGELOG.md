@@ -1,5 +1,16 @@
 # 変更履歴 / Changelog
 
+## 未出荷：V3 探索の上限を後から延ばす（2026-12-17）
+
+- `V3SearchSession.extend_budget(slot, num_simulations)` で、始めた探索の上限（合計の回数）を上げ、同じ木を続けて読める。
+  各段でちょうど止まる。今の上限より小さい指定は `ValueError`、評価待ちの葉がある間とロールアウト開始後は `RuntimeError`。
+- `set_root_visit_floor` の合計の検査を、上限ではなく残り（上限 − 済んだ回数）と比べるようにした。探索の途中で残りを
+  超える下限を付けると `ValueError` になる（開始直後は変わらない）。エラーのときは前の下限を残す。
+
+English: `V3SearchSession.extend_budget(slot, num_simulations)` continues a
+search to a larger total budget on the same tree. Root visit floors are now
+checked against the remaining budget.
+
 ## 未出荷：貴族 10 種類での対局開始（2026-12-17）
 
 - `Game(seed, noble_pool=10)` で、貴族 5（白4・赤4）と 11（青3・緑3・黒3）を配らない対局を始められる。貴族が 10 種類の

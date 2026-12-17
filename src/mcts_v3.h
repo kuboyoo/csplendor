@@ -677,6 +677,18 @@ public:
     return true;
   }
 
+  // Raise the total budget (simulations since the search began) and keep the
+  // tree, its statistics and the RNG stream, so a finished search continues.
+  void extend_budget(int num_simulations) {
+    if (pending_count_ != 0)
+      throw std::logic_error("apply the pending leaves before extending the budget");
+    if (rollout_phase_ != RolloutPhase::NotStarted)
+      throw std::logic_error("the budget cannot be extended after rollouts have started");
+    if (num_simulations < budget_)
+      throw std::invalid_argument("the extended budget must not be below the current one");
+    budget_ = num_simulations;
+  }
+
   int reused_visits() const { return reused_visits_; }
 
   void discard(const PendingLeaf &leaf) {
@@ -723,9 +735,10 @@ public:
 
   // Compulsory root comparisons: each action receives at least `visits`
   // additional root visits (on top of visits it already has) before ordinary
-  // PUCT resumes. Mirrors MCTS._prepare_root_visit_floor.
+  // PUCT resumes. The total must fit in the simulations still to run; on error
+  // the previous floors stay. Mirrors MCTS._prepare_root_visit_floor.
   void set_root_visit_floor(const std::vector<std::pair<int32_t, int>> &requested) {
-    floors_.clear();
+    std::vector<Floor> floors;
     int total = 0;
     for (const auto &[action_id, visits] : requested) {
       if (visits < 0)
@@ -737,10 +750,11 @@ public:
       const Edge *edge = root().find(action_id);
       if (edge != nullptr && edge->child >= 0)
         existing = static_cast<int>(nodes_[edge->child].visits);
-      floors_.push_back(Floor{action_id, existing, existing + visits});
+      floors.push_back(Floor{action_id, existing, existing + visits});
     }
-    if (total > budget_)
-      throw std::invalid_argument("root visit floors exceed the simulation budget");
+    if (total > budget_ - completed_)
+      throw std::invalid_argument("root visit floors exceed the remaining simulation budget");
+    floors_ = std::move(floors);
   }
 
   // Visits that the floor itself forced: min(target - baseline, visits - baseline).
@@ -1617,6 +1631,11 @@ public:
       return true;
     reset_game(slot, root, observer, seed, root_noise, num_simulations);
     return false;
+  }
+
+  void extend_budget(int slot, int num_simulations) {
+    check_slot(slot);
+    games_[slot].extend_budget(num_simulations);
   }
 
   void set_root_visit_floor(int slot, const std::vector<std::pair<int32_t, int>> &floors) {
