@@ -190,6 +190,11 @@ def test_rules_and_features_are_unchanged(golden):
     assert _rules_digest() == golden["rules"]
 
 
+# opponent_redeterminization reshuffles the decks with std::shuffle, whose algorithm differs between
+# standard libraries (libstdc++, libc++, MSVC, and the site's Emscripten libc++). The trace is recorded
+# with libstdc++; doc/refactoring_plan_v3.md 段 2 replaces it with a portable shuffle.
+@pytest.mark.skipif(not sys.platform.startswith("linux"),
+                    reason="std::shuffle differs between standard libraries (trace recorded with libstdc++)")
 @pytest.mark.parametrize("variant,seed", SEARCH_VARIANTS)
 def test_production_search_is_unchanged(golden, variant, seed):
     assert _search_trace(variant, seed) == golden["search"][f"{variant}-{seed}"]
