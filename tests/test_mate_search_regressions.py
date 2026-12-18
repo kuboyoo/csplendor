@@ -12,7 +12,6 @@ import numpy as np
 import pytest
 from csplendor._csplendor import (
     NativeMateSearchSession,
-    solve_reveal_verified_root_split_cpp,
 )
 
 import csplendor as cs
@@ -89,19 +88,14 @@ def _solve(game, depth, attacker=0, **kwargs):
         exact_reveal_search=True, **kwargs)
 
 
-def test_noble_choice_ends_the_turn_in_root_split():
+def test_noble_choice_ends_the_turn_at_the_root():
     game = _waiting_noble_root()
     assert not _solve(game, 1)["proven"]
     assert _solve(game, 2)["proven"]
-    for depth in (1, 2):
-        split = solve_reveal_verified_root_split_cpp(game, attacker=0, depth=depth)
-        assert {int(e["child_depth"]) for e in split["edges"]} == {depth - 1}
 
 
-def test_noble_choice_ends_the_turn_in_root_split_and_frontier_for_player1():
+def test_noble_choice_ends_the_turn_in_frontier_for_player1():
     game = _buy_emerald(_noble_position(12, attacker=1))
-    split = solve_reveal_verified_root_split_cpp(game, attacker=1, depth=1)
-    assert {int(e["child_depth"]) for e in split["edges"]} == {0}
     frontier = expand_mate_frontier(game, attacker=1, depth=1,
                                     max_nodes=200_000, time_limit_seconds=5.0)
     assert frontier["complete"] and frontier["edges"]

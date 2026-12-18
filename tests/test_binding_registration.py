@@ -39,8 +39,6 @@ assert set(result) >= {"winner", "stats", "line"}
 frontier = native.solve_reveal_verified_frontier_cpp(game, 0, 0, 1, 0.0, 10)
 assert set(frontier) >= {"proven", "complete", "edges", "stats"}
 token = native.MateSearchCancellationToken()
-split = native.solve_reveal_verified_root_split_cpp(game, 0, 1, edge_limit=500)
-assert split["complete"] and split["edges"]
 session = native.NativeMateSearchSession(0)
 cached = session.search(game, 0, max_nodes=10, time_limit_seconds=1.0)
 assert set(cached) >= {"proven", "memoized_states", "stats", "line"}
