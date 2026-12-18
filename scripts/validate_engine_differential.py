@@ -29,7 +29,6 @@ WORKLOADS = (
     "legal_actions",
     "apply_exact_hash",
     "apply_observable_hash",
-    "action_mask",
 )
 EXACT_HASH_ORACLE_CHECKS_PER_SEED = 1 + sum(
     workload in {"apply_exact_hash", "apply_observable_hash"} for workload in WORKLOADS

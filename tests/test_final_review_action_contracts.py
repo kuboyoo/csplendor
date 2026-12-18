@@ -7,8 +7,6 @@ import pytest
 
 from csplendor import (
     Action,
-    ActionEncoderCpp,
-    ActionEncoderV2,
     ActionEncoderV3,
     ActionEncoderV5,
     ActionType,
@@ -48,7 +46,7 @@ def test_depleted_bank_take_variants_have_stable_full_encoder_ids(
     ]
     assert takes
 
-    for encoder in (ActionEncoderV2, ActionEncoderV3):
+    for encoder in (ActionEncoderV3, ActionEncoderV5):
         ids = [encoder.encode(action, game) for action in takes]
         expected_start = expected_combo * 84
         assert all(
@@ -95,8 +93,7 @@ def test_terminal_game_has_no_rule_actions_or_policy_sentinel():
     assert game.apply_legal_action_index(0, False) is False
     assert game.apply_random_action(0, False) is False
 
-    assert int(np.asarray(ActionEncoderCpp.get_action_mask(game)).sum()) == 0
-    for encoder in (ActionEncoderV2, ActionEncoderV3):
+    for encoder in (ActionEncoderV3, ActionEncoderV5):
         active = np.flatnonzero(encoder.get_action_mask(game)).tolist()
         assert active == []
 
@@ -143,7 +140,7 @@ def test_seeded_playouts_keep_pack_apply_and_full_encoder_parity():
 
             for action in actions:
                 assert _signature(Action.unpack(int(action.pack()))) == _signature(action)
-                encoders = (ActionEncoderV2, ActionEncoderV3, ActionEncoderV5)
+                encoders = (ActionEncoderV3, ActionEncoderV5)
                 if game.board.waiting_return:  # only V5 has RETURN_GEM ids
                     assert ActionEncoderV3.encode(action, game) == -1
                     encoders = (ActionEncoderV5,)

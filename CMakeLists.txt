@@ -19,7 +19,6 @@ option(CSPLENDOR_BUILD_PYTHON_MODULE "Build the pybind11 extension" ON)
 option(CSPLENDOR_GROUP_TAKE_CANDIDATES "Group visible solver take deltas" ON)
 option(CSPLENDOR_RETURN_RANK_SELECTION "Skip full-action return prefixes by count" ON)
 option(CSPLENDOR_BUILD_NATIVE_TESTS "Build native C++ tests" OFF)
-option(CSPLENDOR_BUILD_PARALLEL_BENCHMARK "Build native MCTS benchmark" OFF)
 option(CSPLENDOR_BUILD_ENGINE_BENCHMARK
        "Build native rule/search/solver hotpath benchmark" OFF)
 option(CSPLENDOR_PERF_INSTRUMENTATION
@@ -62,8 +61,6 @@ option(CSPLENDOR_VERIFY_SOLVER_ROLLBACK
        "Verify solver child/parent fields against full snapshots" OFF)
 option(CSPLENDOR_VERIFY_REVEAL_SCORE_ORDER
        "Compare cached reveal scores/order with the original comparator" OFF)
-option(CSPLENDOR_MCTS_LEGACY_TREE_RECORDS
-       "Store legacy MCTS node, auxiliary policy and LRU time in one record" ON)
 if(CSPLENDOR_VERIFY_REVEAL_SCORE_ORDER AND NOT CSPLENDOR_CACHE_REVEAL_SCORES)
   message(FATAL_ERROR "Reveal score verification requires cached scores")
 endif()
@@ -93,8 +90,6 @@ set_property(CACHE CSPLENDOR_SANITIZER PROPERTY STRINGS
 find_package(Threads REQUIRED)
 
 add_library(csplendor_core_config INTERFACE)
-target_compile_definitions(csplendor_core_config INTERFACE
-  CSPLENDOR_MCTS_LEGACY_TREE_RECORDS=$<BOOL:${CSPLENDOR_MCTS_LEGACY_TREE_RECORDS}>)
 target_include_directories(
     csplendor_core_config
     INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>)
@@ -103,7 +98,6 @@ target_compile_features(csplendor_core_config INTERFACE cxx_std_17)
 set(CSPLENDOR_PYTHON_CORE_SOURCES
     src/game_snapshot.cpp
     src/information_state.cpp
-    src/mcts_parallel_trace.cpp
     src/perf_counters.cpp
     src/reveal_solver_components.cpp
     src/reveal_verified_solver.cpp
@@ -301,7 +295,6 @@ if(CSPLENDOR_BUILD_PYTHON_MODULE)
       src/bindings_domain.cpp
       src/bindings_rules.cpp
       src/bindings_encoding.cpp
-      src/bindings_mcts.cpp
       src/bindings_solvers.cpp
       src/bindings_mcts_v3.cpp)
   target_link_libraries(
@@ -312,22 +305,6 @@ if(CSPLENDOR_BUILD_NATIVE_TESTS)
   include(CTest)
   enable_testing()
   add_subdirectory(tests)
-endif()
-
-if(CSPLENDOR_BUILD_PARALLEL_BENCHMARK)
-  add_executable(benchmark_mcts_parallel scripts/benchmark_mcts_parallel.cpp)
-  target_link_libraries(
-      benchmark_mcts_parallel PRIVATE csplendor_core csplendor_sanitizer
-                                      csplendor_warnings Threads::Threads)
-  add_executable(benchmark_mcts_optimizations
-                 scripts/benchmark_mcts_optimizations.cpp)
-  target_compile_definitions(
-      benchmark_mcts_optimizations
-      PRIVATE CSPLENDOR_ACTION_ENCODER_REFERENCE=1)
-  target_link_libraries(
-      benchmark_mcts_optimizations
-      PRIVATE csplendor_core csplendor_sanitizer csplendor_warnings
-              Threads::Threads)
 endif()
 
 if(CSPLENDOR_BUILD_ENGINE_BENCHMARK)

@@ -315,12 +315,12 @@ def test_counter_contract_separates_correctness_and_measurement():
         runner.validate_record_pair(correctness_a, correctness_b)
 
     digest_a = _record(
-        counters={"instrumentation_enabled": False, "root_visit_digest": "aaaa"}
+        counters={"instrumentation_enabled": False, "nodes": "aaaa"}
     )
     digest_b = _record(
-        counters={"instrumentation_enabled": False, "root_visit_digest": "bbbb"}
+        counters={"instrumentation_enabled": False, "nodes": "bbbb"}
     )
-    with pytest.raises(runner.BenchmarkContractError, match="root_visit_digest"):
+    with pytest.raises(runner.BenchmarkContractError, match="nodes"):
         runner.validate_record_pair(digest_a, digest_b)
 
     missing = _record(counters={"instrumentation_enabled": False})
@@ -352,88 +352,8 @@ def test_counter_contract_separates_correctness_and_measurement():
         comparison[0]["counters"]["exact_hash_calls"]["classification"] == "measurement"
     )
 
-    parallel_a = _record(
-        workload="parallel_scheduler",
-        counters={"instrumentation_enabled": False, "root_visit_digest": "aaaa"},
-        semantics={"correct": True, "threads": 4},
-    )
-    parallel_b = _record(
-        workload="parallel_scheduler",
-        counters={"instrumentation_enabled": False, "root_visit_digest": "bbbb"},
-        semantics={"correct": True, "threads": 4},
-    )
-    runner.validate_record_pair(parallel_a, parallel_b)
-    parallel_a["semantics"]["threads"] = 1
-    parallel_b["semantics"]["threads"] = 1
-    with pytest.raises(runner.BenchmarkContractError, match="root_visit_digest"):
-        runner.validate_record_pair(parallel_a, parallel_b)
 
-    # Root-parallel workers own independent deterministic trees, so their
-    # merged root result remains an exact correctness contract even above 1T.
-    root_a = _record(
-        workload="root_parallel",
-        counters={"instrumentation_enabled": False, "root_visit_digest": "aaaa"},
-        semantics={"correct": True, "threads": 4},
-    )
-    root_b = _record(
-        workload="root_parallel",
-        counters={"instrumentation_enabled": False, "root_visit_digest": "bbbb"},
-        semantics={"correct": True, "threads": 4},
-    )
-    with pytest.raises(runner.BenchmarkContractError, match="root_visit_digest"):
-        runner.validate_record_pair(root_a, root_b)
-
-
-def test_root_parallel_selected_action_is_exact_ab_semantics():
-    semantics = {
-        "correct": True,
-        "threads": 8,
-        "tree_domain": "exact",
-        "selected_action_index": 17,
-        "selected_action_code": "530",
-        "selected_action_legal": True,
-        "worker_result_digest": "0123456789abcdef",
-    }
-    baseline = _record(workload="root_parallel", semantics=semantics)
-    runner.validate_record_pair(baseline, deepcopy(baseline))
-
-    for field, value in (
-        ("selected_action_index", 18),
-        ("selected_action_code", "648"),
-        ("worker_result_digest", "fedcba9876543210"),
-    ):
-        candidate = deepcopy(baseline)
-        candidate["semantics"][field] = value
-        with pytest.raises(runner.BenchmarkContractError, match="metadata mismatch"):
-            runner.validate_record_pair(baseline, candidate)
-
-
-def test_trace_and_solver_order_digests_are_exact_ab_semantics():
-    trace_digest_fields = {
-        "formal_expanded_key_sequence_digest",
-        "formal_selected_action_sequence_digest",
-        "formal_inference_request_sequence_digest",
-        "formal_deterministic_trace_chain_digest",
-        "formal_replay_tree_digest",
-        "formal_initial_tree_digest",
-    }
-    trace_semantics = {
-        "correct": True,
-        "threads": 1,
-        "formal_trace_available": True,
-        "formal_trace_scope": "fresh_tree_untimed_deterministic_epoch_1t_owner_leaf_order",
-        "formal_trace_repeatable": True,
-        **{name: "0123456789abcdef" for name in trace_digest_fields},
-    }
-    baseline = _record(workload="parallel_scheduler", semantics=trace_semantics)
-    runner.validate_record_pair(baseline, deepcopy(baseline))
-    assert trace_digest_fields <= baseline["semantics"].keys()
-    for field in trace_digest_fields:
-        drifted = deepcopy(baseline)
-        drifted["semantics"][field] = "fedcba9876543210"
-        with pytest.raises(runner.BenchmarkContractError, match="metadata mismatch"):
-            runner.validate_record_pair(baseline, drifted)
-
+def test_solver_order_digests_are_exact_ab_semantics():
     solver_digest_fields = {
         "principal_line_action_sequence_digest",
         "principal_line_reveal_outcome_sequence_digest",
@@ -845,7 +765,6 @@ def test_manifest_allowlists_cache_and_compares_build_and_smt_metadata(tmp_path)
         "CSPLENDOR_CACHE_REVEAL_SCORES",
         "CSPLENDOR_REUSE_SEARCH_SCRATCH",
         "CSPLENDOR_SOLVER_NORMAL_ROLLBACK",
-        "CSPLENDOR_MCTS_LEGACY_TREE_RECORDS",
         "CSPLENDOR_V3_PAYMENT_DP",
         "CSPLENDOR_GROUP_TAKE_CANDIDATES",
         "CSPLENDOR_RETURN_RANK_SELECTION",

@@ -3,14 +3,8 @@
 // The executable writes one self-contained JSON object per workload.  It uses
 // only the public engine/search facades so the same source can be compiled
 // against a baseline and a candidate tree without benchmark-only game logic.
-#include "action_encoder.h"
 #include "action_encoder_v3.h"
 #include "game.h"
-#include "mcts.h"
-#include "mcts_concurrent_tree.h"
-#include "mcts_parallel_searcher.h"
-#include "mcts_parallel_trace.h"
-#include "mcts_root_parallel.h"
 #include "perf_counters.h"
 #include "reveal_solver_components.h"
 #include "reveal_verified_solver.h"
@@ -37,7 +31,6 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -170,21 +163,17 @@ constexpr const char *kSchema = "csplendor.engine_hotpath.v1";
 constexpr uint64_t kDigestOffset = 1469598103934665603ULL;
 constexpr uint64_t kDigestPrime = 1099511628211ULL;
 constexpr size_t kTransitionCorpusSize = 256;
-constexpr uint64_t kFormalTraceSimulations = 41;
 
 volatile uint64_t benchmark_sink = 0;
 
-const std::array<const char *, 28> kWorkloads = {
+const std::array<const char *, 22> kWorkloads = {
     "legal_count",      "legal_codes",
     "legal_actions",    "random_selfplay_apply", "legal_select",
     "apply_only",       "purchase_apply",
     "apply_exact_hash", "apply_observable_hash",
     "cold_hash",        "cached_hash",
     "clone_light",      "determinization_clone",
-    "state_encoder",    "action_mask",
-    "decode_apply",     "legacy_mcts",
-    "shared_tree",      "parallel_scheduler",
-    "root_parallel",    "board_copy_restore",
+    "state_encoder",    "board_copy_restore",
     "solver_state_key", "solver_tt",
     "visible_solver",
     "v3_payment_encode", "v3_payment_decode", "v3_action_mask", "v3_selfplay",
@@ -336,20 +325,14 @@ struct Arguments {
   uint64_t iterations = 10000;
   uint64_t warmup = 100;
   uint64_t seed = 42;
-  uint32_t batch_size = 16;
-  uint32_t threads = 4;
-  uint32_t latency_us = 0;
   uint32_t observer = 0;
   int depth = 7;
   int attacker = -1;
   int fixture_plies = 12;
   double time_limit_seconds = 0.0;
-  bool determinization = false;
   bool simple_payment_mode = false;
   bool persistent_reuse = false;
   bool proof_dag = false;
-  bool retained_tree = false;
-  std::string tree_backend = "sharded";
   bool list_workloads = false;
 };
 
@@ -390,20 +373,13 @@ void print_help() {
       << "  --warmup N                 untimed microbenchmark operations\n"
       << "  --seed N                   initial/random fixture seed\n"
       << "  --fixture-plies N          random fixture setup plies\n"
-      << "  --batch-size N             legacy MCTS synthetic batch size\n"
-      << "  --threads N                parallel/root workers (default 4)\n"
-      << "  --latency-us N             synthetic inference latency (default "
-         "0)\n"
       << "  --observer 0|1             observable-state perspective\n"
-      << "  --determinization BOOL     legacy MCTS hidden-information mode\n"
-      << "  --tree-backend NAME        shared_tree coarse/sharded backend\n"
       << "  --depth N                  exact reveal attacker-move depth\n"
       << "  --attacker -1|0|1          -1 selects fixture side to move\n"
       << "  --time-limit SECONDS       solver wall-clock limit; 0 disables\n"
       << "  --simple-payment BOOL      set rule-engine payment mode\n"
       << "  --persistent-reuse BOOL    prime/reuse exact reveal cache\n"
       << "  --proof-dag BOOL           build and validate exact proof DAG\n"
-      << "  --retained-tree BOOL       reuse MCTS tree after warmup\n"
       << "  --list-workloads           print names and exit\n";
 }
 
@@ -440,12 +416,6 @@ Arguments parse_arguments(int argc, char **argv) {
       arguments.warmup = std::stoull(value);
     else if (key == "--seed")
       arguments.seed = std::stoull(value);
-    else if (key == "--batch-size")
-      arguments.batch_size = static_cast<uint32_t>(std::stoul(value));
-    else if (key == "--threads")
-      arguments.threads = static_cast<uint32_t>(std::stoul(value));
-    else if (key == "--latency-us")
-      arguments.latency_us = static_cast<uint32_t>(std::stoul(value));
     else if (key == "--observer")
       arguments.observer = static_cast<uint32_t>(std::stoul(value));
     else if (key == "--depth")
@@ -456,30 +426,18 @@ Arguments parse_arguments(int argc, char **argv) {
       arguments.fixture_plies = std::stoi(value);
     else if (key == "--time-limit")
       arguments.time_limit_seconds = std::stod(value);
-    else if (key == "--determinization")
-      arguments.determinization = parse_bool(value);
     else if (key == "--simple-payment")
       arguments.simple_payment_mode = parse_bool(value);
     else if (key == "--persistent-reuse")
       arguments.persistent_reuse = parse_bool(value);
     else if (key == "--proof-dag")
       arguments.proof_dag = parse_bool(value);
-    else if (key == "--retained-tree")
-      arguments.retained_tree = parse_bool(value);
-    else if (key == "--tree-backend")
-      arguments.tree_backend = value;
     else
       throw std::invalid_argument("unknown option: " + key);
   }
 
   if (arguments.iterations == 0)
     throw std::invalid_argument("iterations must be positive");
-  if (arguments.batch_size == 0)
-    throw std::invalid_argument("batch-size must be positive");
-  if (arguments.threads == 0 || arguments.threads > 256)
-    throw std::invalid_argument("threads must be in [1, 256]");
-  if (arguments.latency_us > 1000000)
-    throw std::invalid_argument("latency-us must not exceed 1000000");
   if (arguments.observer >= Board::NUM_PLAYERS)
     throw std::invalid_argument("observer must be 0 or 1");
   if (arguments.depth < 0)
@@ -490,8 +448,6 @@ Arguments parse_arguments(int argc, char **argv) {
     throw std::invalid_argument("fixture-plies must be non-negative");
   if (arguments.time_limit_seconds < 0.0)
     throw std::invalid_argument("time-limit must be non-negative");
-  if (arguments.tree_backend != "coarse" && arguments.tree_backend != "sharded")
-    throw std::invalid_argument("tree-backend must be coarse or sharded");
   return arguments;
 }
 
@@ -957,17 +913,8 @@ struct PerfAccumulator {
 #endif
 
   void add(const csplendor::perf::Snapshot &snapshot) noexcept {
-    for (size_t index = 0; index < values.size(); ++index) {
-      const auto counter = static_cast<csplendor::perf::Counter>(index);
-      if (counter == csplendor::perf::Counter::ParallelTraversalRootReservationMax ||
-          counter == csplendor::perf::Counter::ParallelTraversalDepthOneReservationMax ||
-          counter == csplendor::perf::Counter::ParallelTraversalDeepReservationMax || index ==
-          static_cast<size_t>(
-              csplendor::perf::Counter::ParallelReservationOccupancyMax))
-        values[index] = std::max(values[index], snapshot.values[index]);
-      else
-        values[index] += snapshot.values[index];
-    }
+    for (size_t index = 0; index < values.size(); ++index)
+      values[index] += snapshot.values[index];
   }
 
 #ifdef CSPLENDOR_PERF_INSTRUMENTATION
@@ -1043,21 +990,7 @@ Result benchmark_loop(const Arguments &arguments, Function &&function) {
 struct TransitionCase {
   Game game{0};
   uint64_t action_code = 0;
-  int encoded_action = -1;
 };
-
-int first_action_index(ActionMaskBits mask, uint64_t random) {
-  const size_t count = mcts_action_mask::popcount(mask);
-  if (count == 0)
-    return -1;
-  size_t selected = static_cast<size_t>(random % count);
-  int result = -1;
-  mcts_action_mask::for_each(mask, [&](size_t action) {
-    if (result < 0 && selected-- == 0)
-      result = static_cast<int>(action);
-  });
-  return result;
-}
 
 std::vector<TransitionCase> make_transition_corpus(const Fixture &fixture,
                                                    uint64_t seed) {
@@ -1078,14 +1011,11 @@ std::vector<TransitionCase> make_transition_corpus(const Fixture &fixture,
     const uint64_t random_value = next_random(random);
     const uint64_t code =
         codes[static_cast<size_t>(random_value % codes.size())];
-    const ActionMaskBits mask =
-        ActionEncoderCpp::get_action_mask_bits_trusted(game);
     // Normalize the benchmark input independently of whether the engine under
     // test preserved a cache while constructing this trajectory. Individual
     // workloads explicitly prime it when a valid-cache precondition matters.
     game.board.invalidate_hash();
-    corpus.push_back(
-        {game.clone_light(), code, first_action_index(mask, random_value)});
+    corpus.push_back({game.clone_light(), code});
     if (!game.apply_action_code_trusted(code, false))
       throw std::runtime_error("trusted corpus transition failed");
   }
@@ -1134,7 +1064,7 @@ make_purchase_transition_corpus(const Fixture &fixture, uint64_t seed) {
         choices[static_cast<size_t>(random_value % choices.size())];
     if (!purchases.empty()) {
       game.board.invalidate_hash();
-      corpus.push_back({game.clone_light(), code, -1});
+      corpus.push_back({game.clone_light(), code});
     }
     if (!game.apply_action_code_trusted(code, false))
       throw std::runtime_error("purchase corpus transition failed");
@@ -1206,22 +1136,10 @@ uint64_t direct_state_digest(uint64_t digest, const Game &game) noexcept {
 }
 
 void append_transition_correctness(Result &result, const Arguments &arguments,
-                                   const TransitionCase &entry,
-                                   bool decode_action) {
+                                   const TransitionCase &entry) {
   Game game = entry.game.clone_light();
-  uint64_t action_code = entry.action_code;
-  bool applied = false;
-  if (decode_action) {
-    const Action action =
-        ActionEncoderCpp::decode_trusted(entry.encoded_action, game);
-    action_code = action.pack();
-    applied =
-        action.type != ACTION_TYPE_COUNT && game.apply_trusted(action, false);
-    result.semantics.integer("selected_action_index", entry.encoded_action);
-  } else {
-    applied = game.apply_action_code(entry.action_code, false);
-  }
-  if (!applied)
+  const uint64_t action_code = entry.action_code;
+  if (!game.apply_action_code(action_code, false))
     throw std::runtime_error("transition correctness replay failed");
   const uint64_t exact_hash = game.board.hash();
   const uint64_t recomputed_hash = game.board.compute_hash_uncached();
@@ -1339,7 +1257,7 @@ Result run_apply_only(const Arguments &arguments,
           throw std::runtime_error("apply_only transition failed");
         return direct_state_digest(digest, game);
       });
-  append_transition_correctness(result, arguments, corpus.front(), false);
+  append_transition_correctness(result, arguments, corpus.front());
   return result;
 }
 
@@ -1354,7 +1272,7 @@ Result run_purchase_apply(const Arguments &arguments,
           throw std::runtime_error("purchase_apply transition failed");
         return direct_state_digest(digest, game);
       });
-  append_transition_correctness(result, arguments, corpus.front(), false);
+  append_transition_correctness(result, arguments, corpus.front());
   result.counters.integer("purchase_transitions", corpus.size());
   return result;
 }
@@ -1363,7 +1281,7 @@ Result run_apply_exact_hash(const Arguments &arguments,
                             const std::vector<TransitionCase> &corpus) {
   // Incremental maintenance is conditional on the incoming exact cache
   // already being valid. Prime outside the timed region so this workload
-  // measures the MCTS-style apply+key path; apply_only and random self-play
+  // measures the search-style apply+key path; apply_only and random self-play
   // retain invalid-cache inputs as the no-hash controls.
   std::vector<TransitionCase> primed = corpus;
   for (TransitionCase &entry : primed)
@@ -1375,7 +1293,7 @@ Result run_apply_exact_hash(const Arguments &arguments,
           throw std::runtime_error("apply_exact_hash transition failed");
         return digest_u64(digest, game.board.hash());
       });
-  append_transition_correctness(result, arguments, primed.front(), false);
+  append_transition_correctness(result, arguments, primed.front());
   result.semantics.boolean("input_exact_hash_cache_valid", true);
   return result;
 }
@@ -1391,7 +1309,7 @@ Result run_apply_observable_hash(const Arguments &arguments,
                           game.board.observable_hash(
                               static_cast<uint8_t>(arguments.observer)));
       });
-  append_transition_correctness(result, arguments, corpus.front(), false);
+  append_transition_correctness(result, arguments, corpus.front());
   return result;
 }
 
@@ -1460,18 +1378,6 @@ Result run_state_encoder(const Arguments &arguments, const Fixture &fixture) {
   });
 }
 
-Result run_action_mask(const Arguments &arguments, const Fixture &fixture) {
-  Result result = benchmark_loop(arguments, [&](uint64_t, uint64_t digest) {
-    return digest_u64(
-        digest, ActionEncoderCpp::get_action_mask_bits_trusted(fixture.game));
-  });
-  result.counters.integer(
-      "mask_popcount",
-      mcts_action_mask::popcount(
-          ActionEncoderCpp::get_action_mask_bits_trusted(fixture.game)));
-  return result;
-}
-
 Result run_v3_payment(const Arguments &arguments, bool encode) {
   struct Payment { int card; int pattern; std::array<uint8_t, 5> gold; };
   std::vector<Payment> inputs;
@@ -1534,1124 +1440,6 @@ Result run_v3_selfplay(const Arguments &arguments) {
   Result result;
   result.operations = arguments.iterations;
   result.elapsed_ns = time_once([&] { result.digest = perform(arguments.iterations); }, result.perf);
-  benchmark_sink ^= result.digest;
-  return result;
-}
-
-Result run_decode_apply(const Arguments &arguments,
-                        const std::vector<TransitionCase> &all_corpus) {
-  std::vector<TransitionCase> corpus;
-  for (const TransitionCase &entry : all_corpus) {
-    if (entry.encoded_action >= 0)
-      corpus.push_back(entry);
-  }
-  if (corpus.empty())
-    throw std::runtime_error("fixture has no V1-encodable transition");
-  Result result = benchmark_transitions(
-      arguments, corpus,
-      [](Game &game, const TransitionCase &entry, uint64_t digest) {
-        const Action action =
-            ActionEncoderCpp::decode_trusted(entry.encoded_action, game);
-        if (action.type == ACTION_TYPE_COUNT ||
-            !game.apply_trusted(action, false))
-          throw std::runtime_error("decode_apply transition failed");
-        digest =
-            digest_u64(digest, static_cast<uint64_t>(entry.encoded_action));
-        return direct_state_digest(digest, game);
-      });
-  append_transition_correctness(result, arguments, corpus.front(), true);
-  return result;
-}
-
-MCTSConfig mcts_config(const Arguments &arguments) {
-  MCTSConfig config;
-  config.use_determinization = arguments.determinization;
-  config.num_determinizations = 1;
-  config.use_dirichlet_noise = false;
-  config.forced_playouts = false;
-  config.fpu = 0.0f;
-  return config;
-}
-
-void apply_fake_inference(MCTS &mcts, const BatchSimulationRequest &request,
-                          uint64_t &evaluated_boards) {
-  std::array<float, MAX_ACTIONS> policy{};
-  for (size_t action = 0; action < policy.size(); ++action)
-    policy[action] = static_cast<float>(action + 1);
-  const std::array<float, NUM_PLAYERS> value = {0.125f, -0.125f};
-  const size_t boards = static_cast<size_t>(request.total_boards);
-  mcts.apply_batch_results(
-      request, std::vector<std::array<float, MAX_ACTIONS>>(boards, policy),
-      std::vector<std::array<float, NUM_PLAYERS>>(boards, value));
-  evaluated_boards += boards;
-}
-
-struct LegacyFormalTrace {
-  uint64_t simulations = 0;
-  uint64_t batches = 0;
-  uint64_t expansion_requests = 0;
-  uint64_t inference_requests = 0;
-  uint64_t selected_actions = 0;
-  uint64_t expanded_key_sequence_digest = kDigestOffset;
-  uint64_t selected_action_sequence_digest = kDigestOffset;
-  uint64_t inference_request_sequence_digest = kDigestOffset;
-  uint64_t request_replay_trace_digest = kDigestOffset;
-};
-
-void digest_legacy_path(const std::vector<PathEntry> &path,
-                        LegacyFormalTrace &trace) {
-  trace.selected_action_sequence_digest =
-      digest_u64(trace.selected_action_sequence_digest, path.size());
-  trace.request_replay_trace_digest =
-      digest_u64(trace.request_replay_trace_digest, path.size());
-  for (const PathEntry &entry : path) {
-    trace.selected_action_sequence_digest =
-        digest_i64(trace.selected_action_sequence_digest, entry.action);
-    trace.request_replay_trace_digest =
-        digest_u64(trace.request_replay_trace_digest, entry.hash);
-    trace.request_replay_trace_digest =
-        digest_i64(trace.request_replay_trace_digest, entry.action);
-    trace.request_replay_trace_digest =
-        digest_i64(trace.request_replay_trace_digest, entry.player);
-    ++trace.selected_actions;
-  }
-}
-
-void observe_legacy_request(const BatchSimulationRequest &request,
-                            LegacyFormalTrace &trace) {
-  ++trace.batches;
-  trace.expanded_key_sequence_digest =
-      digest_u64(trace.expanded_key_sequence_digest, request.leaves.size());
-  trace.selected_action_sequence_digest =
-      digest_u64(trace.selected_action_sequence_digest, request.leaves.size());
-  trace.selected_action_sequence_digest = digest_u64(
-      trace.selected_action_sequence_digest, request.terminals.size());
-  trace.inference_request_sequence_digest = digest_u64(
-      trace.inference_request_sequence_digest, request.leaves.size());
-  trace.request_replay_trace_digest =
-      digest_u64(trace.request_replay_trace_digest, request.tree_generation);
-  trace.request_replay_trace_digest =
-      digest_i64(trace.request_replay_trace_digest, request.total_boards);
-  trace.request_replay_trace_digest =
-      digest_u64(trace.request_replay_trace_digest, request.leaves.size());
-
-  for (const BatchLeafData &leaf : request.leaves) {
-    ++trace.expansion_requests;
-    ++trace.inference_requests;
-    trace.expanded_key_sequence_digest =
-        digest_u64(trace.expanded_key_sequence_digest, leaf.hash);
-    trace.inference_request_sequence_digest =
-        digest_u64(trace.inference_request_sequence_digest, leaf.hash);
-    trace.inference_request_sequence_digest =
-        digest_i64(trace.inference_request_sequence_digest, leaf.num_worlds);
-    trace.inference_request_sequence_digest = digest_u64(
-        trace.inference_request_sequence_digest, leaf.encoded_boards.size());
-    for (const auto &features : leaf.encoded_boards) {
-      for (float feature : features)
-        trace.inference_request_sequence_digest =
-            digest_float(trace.inference_request_sequence_digest, feature);
-    }
-    trace.inference_request_sequence_digest = digest_u64(
-        trace.inference_request_sequence_digest, leaf.valid_actions.size());
-    for (const auto &mask : leaf.valid_actions) {
-      trace.inference_request_sequence_digest =
-          digest_u64(trace.inference_request_sequence_digest,
-                     mcts_action_mask::from_dense(mask));
-    }
-    trace.request_replay_trace_digest =
-        digest_u64(trace.request_replay_trace_digest, leaf.hash);
-    trace.request_replay_trace_digest =
-        digest_i64(trace.request_replay_trace_digest, leaf.num_worlds);
-    digest_legacy_path(leaf.path, trace);
-  }
-
-  trace.request_replay_trace_digest =
-      digest_u64(trace.request_replay_trace_digest, request.terminals.size());
-  for (const auto &terminal : request.terminals) {
-    digest_legacy_path(terminal.first, trace);
-    for (float value : terminal.second)
-      trace.request_replay_trace_digest =
-          digest_float(trace.request_replay_trace_digest, value);
-  }
-}
-
-LegacyFormalTrace legacy_formal_trace(const Arguments &arguments,
-                                      const Fixture &fixture) {
-  LegacyFormalTrace trace;
-  trace.simulations =
-      std::min<uint64_t>(arguments.iterations, kFormalTraceSimulations);
-  MCTS mcts(mcts_config(arguments), arguments.seed);
-  uint64_t completed = 0;
-  uint64_t evaluated_boards = 0;
-  while (completed < trace.simulations) {
-    const int batch = static_cast<int>(std::min<uint64_t>(
-        arguments.batch_size, trace.simulations - completed));
-    const BatchSimulationRequest request = mcts.prepare_batch_simulations(
-        fixture.game, static_cast<uint8_t>(arguments.observer), batch, 1,
-        nullptr);
-    observe_legacy_request(request, trace);
-    apply_fake_inference(mcts, request, evaluated_boards);
-    completed += static_cast<uint64_t>(batch);
-  }
-  trace.request_replay_trace_digest =
-      digest_u64(trace.request_replay_trace_digest, evaluated_boards);
-  return trace;
-}
-
-bool same_legacy_formal_trace(const LegacyFormalTrace &left,
-                              const LegacyFormalTrace &right) noexcept {
-  return left.simulations == right.simulations &&
-         left.batches == right.batches &&
-         left.expansion_requests == right.expansion_requests &&
-         left.inference_requests == right.inference_requests &&
-         left.selected_actions == right.selected_actions &&
-         left.expanded_key_sequence_digest ==
-             right.expanded_key_sequence_digest &&
-         left.selected_action_sequence_digest ==
-             right.selected_action_sequence_digest &&
-         left.inference_request_sequence_digest ==
-             right.inference_request_sequence_digest &&
-         left.request_replay_trace_digest == right.request_replay_trace_digest;
-}
-
-struct LegacyRun {
-  std::unique_ptr<MCTS> owned_mcts;
-  MCTS *mcts = nullptr;
-  uint64_t evaluated_boards = 0;
-  uint64_t leaves = 0;
-  uint64_t terminals = 0;
-};
-
-LegacyRun legacy_search(const Arguments &arguments, const Fixture &fixture,
-                        uint64_t simulations, PerfAccumulator *perf,
-                        uint64_t *elapsed_ns, MCTS *retained_mcts = nullptr) {
-  LegacyRun run;
-  if (retained_mcts) {
-    run.mcts = retained_mcts;
-  } else {
-    run.owned_mcts =
-        std::make_unique<MCTS>(mcts_config(arguments), arguments.seed);
-    run.mcts = run.owned_mcts.get();
-  }
-  auto body = [&] {
-    uint64_t completed = 0;
-    while (completed < simulations) {
-      const int batch = static_cast<int>(
-          std::min<uint64_t>(arguments.batch_size, simulations - completed));
-      const BatchSimulationRequest request =
-          run.mcts->prepare_batch_simulations(
-              fixture.game, static_cast<uint8_t>(arguments.observer), batch, 1,
-              nullptr);
-      run.leaves += request.leaves.size();
-      run.terminals += request.terminals.size();
-      apply_fake_inference(*run.mcts, request, run.evaluated_boards);
-      completed += static_cast<uint64_t>(batch);
-    }
-  };
-  if (perf && elapsed_ns)
-    *elapsed_ns = time_once(body, *perf);
-  else
-    body();
-  return run;
-}
-
-Result run_legacy_mcts(const Arguments &arguments, const Fixture &fixture) {
-  if (fixture.game.requires_forced_pass())
-    throw std::runtime_error("legacy MCTS fixture requires a forced pass");
-  std::unique_ptr<MCTS> retained_mcts;
-  if (arguments.retained_tree)
-    retained_mcts =
-        std::make_unique<MCTS>(mcts_config(arguments), arguments.seed);
-  uint32_t root_visits_before = 0;
-  uint64_t root_hash = arguments.determinization
-                           ? fixture.game.board.observable_hash(
-                                 static_cast<uint8_t>(arguments.observer))
-                           : fixture.game.board.hash();
-  if (fixture.game.simple_payment_mode)
-    root_hash ^= 0x6a09e667f3bcc909ULL;
-  if (fixture.game.blank_refill_mode)
-    root_hash ^= 0xbb67ae8584caa73bULL;
-  if (arguments.warmup) {
-    const LegacyRun warmup =
-        legacy_search(arguments, fixture, arguments.warmup, nullptr, nullptr,
-                      retained_mcts.get());
-    benchmark_sink ^= warmup.mcts->tree_size();
-    if (arguments.retained_tree) {
-      const auto root = warmup.mcts->get_node_snapshot(root_hash);
-      if (root)
-        root_visits_before = root->total_visits;
-    }
-  }
-
-  Result result;
-  result.operations = arguments.iterations;
-  LegacyRun run =
-      legacy_search(arguments, fixture, arguments.iterations, &result.perf,
-                    &result.elapsed_ns, retained_mcts.get());
-  const auto root = run.mcts->get_node_snapshot(root_hash);
-  if (!root)
-    throw std::runtime_error("legacy MCTS did not create its root node");
-  if (root->total_visits < root_visits_before)
-    throw std::runtime_error("legacy retained root visits regressed");
-  const uint64_t measured_root_visits =
-      static_cast<uint64_t>(root->total_visits - root_visits_before);
-
-  uint64_t digest = digest_u64(kDigestOffset, root_hash);
-  digest = digest_u64(digest, run.mcts->tree_size());
-  digest = digest_u64(digest, root->total_visits);
-  for (size_t action = 0; action < MAX_ACTIONS; ++action) {
-    digest = digest_u64(digest, root->N[action]);
-    digest = digest_float(digest, root->Q[action]);
-  }
-  result.digest = digest;
-  result.counters.integer("tree_size", run.mcts->tree_size());
-  result.counters.integer("root_visits", root->total_visits);
-  result.counters.integer("root_visits_before", root_visits_before);
-  result.counters.integer("measured_root_visits", measured_root_visits);
-  result.counters.integer("evaluated_boards", run.evaluated_boards);
-  result.counters.integer("leaf_requests", run.leaves);
-  result.counters.integer("terminal_paths", run.terminals);
-  const LegacyFormalTrace formal = legacy_formal_trace(arguments, fixture);
-  const LegacyFormalTrace repeated = legacy_formal_trace(arguments, fixture);
-  if (!same_legacy_formal_trace(formal, repeated))
-    throw std::runtime_error("legacy formal trace is not deterministic");
-  result.semantics.boolean("virtual_loss_balanced", true);
-  result.semantics.boolean("retained_tree", arguments.retained_tree);
-  result.semantics.string("root_key", std::to_string(root_hash));
-  result.semantics.boolean("formal_trace_available", true);
-  result.semantics.string("formal_trace_scope",
-                          "fresh_tree_untimed_apply_batch_consumption_order");
-  result.semantics.string(
-      "formal_trace_ordering_limitation",
-      "each batch stores leaves before terminals; original mixed simulation "
-      "interleave is not exposed");
-  result.semantics.integer("formal_trace_simulations", formal.simulations);
-  result.semantics.integer("formal_trace_batches", formal.batches);
-  result.semantics.integer("formal_trace_expansion_requests",
-                           formal.expansion_requests);
-  result.semantics.integer("formal_trace_inference_requests",
-                           formal.inference_requests);
-  result.semantics.integer("formal_trace_selected_actions",
-                           formal.selected_actions);
-  result.semantics.string("formal_expanded_key_sequence_digest",
-                          hex_digest(formal.expanded_key_sequence_digest));
-  result.semantics.string("formal_selected_action_sequence_digest",
-                          hex_digest(formal.selected_action_sequence_digest));
-  result.semantics.string("formal_inference_request_sequence_digest",
-                          hex_digest(formal.inference_request_sequence_digest));
-  result.semantics.string("formal_request_replay_trace_digest",
-                          hex_digest(formal.request_replay_trace_digest));
-  result.semantics.boolean("formal_trace_repeatable", true);
-  benchmark_sink ^= digest;
-  return result;
-}
-
-TreeKey exact_tree_key(const Fixture &fixture) {
-  uint8_t mode_bits = 0;
-  if (fixture.game.simple_payment_mode)
-    mode_bits |= MCTS_MODE_SIMPLE_PAYMENT;
-  if (fixture.game.blank_refill_mode)
-    mode_bits |= MCTS_MODE_BLANK_REFILL;
-  return {fixture.game.board.hash(), MCTS_TREE_KEY_VERSION, MCTS_NO_OBSERVER,
-          TreeDomain::Exact, mode_bits};
-}
-
-struct SharedRun {
-  uint64_t digest = kDigestOffset;
-  uint64_t total_visits = 0;
-  size_t tree_size = 0;
-};
-
-SharedRun shared_tree_operations(const Arguments &arguments,
-                                 const Fixture &fixture, uint64_t operations,
-                                 PerfAccumulator *perf, uint64_t *elapsed_ns) {
-  const auto backend = arguments.tree_backend == "coarse"
-                           ? mcts_parallel::TreeBackend::Coarse
-                           : mcts_parallel::TreeBackend::Sharded;
-  mcts_parallel::ConcurrentTree tree(3, backend, 1024, 64);
-  const TreeKey key = exact_tree_key(fixture);
-  auto node = tree.find_or_create(key);
-  mcts_parallel::Policy policy{};
-  for (size_t action = 0; action < MAX_ACTIONS; ++action)
-    policy[action] = static_cast<float>(action + 1);
-  const ActionMaskBits mask =
-      ActionEncoderCpp::get_action_mask_bits_trusted(fixture.game);
-  if (mask == 0)
-    throw std::runtime_error("shared tree fixture has an empty action mask");
-  tree.expand_bits(node, policy, mcts_parallel::Value{0.125, -0.125}, mask);
-  mcts_parallel::SelectionContext context;
-  context.tree_generation = tree.generation();
-  context.is_root = true;
-
-  uint64_t digest = kDigestOffset;
-  auto body = [&] {
-    for (uint64_t index = 0; index < operations; ++index) {
-      node = tree.find_or_create(key);
-      context.simulation_ordinal = index;
-      auto reservation = tree.select_and_reserve_bits(
-          node, mask, context, fixture.game.board.current_player, nullptr);
-      if (!reservation)
-        throw std::runtime_error("shared tree selection returned no action");
-      digest = digest_i64(digest, reservation->action());
-      reservation->commit(0.125, tree.generation());
-    }
-  };
-  if (perf && elapsed_ns)
-    *elapsed_ns = time_once(body, *perf);
-  else
-    body();
-  tree.validate_quiescent_full();
-  const auto snapshot = tree.snapshot(node);
-  if (snapshot.stats.total_visits != operations)
-    throw std::runtime_error("shared tree visit total mismatch");
-  digest = digest_u64(digest, snapshot.stats.total_visits);
-  for (size_t action = 0; action < MAX_ACTIONS; ++action) {
-    digest = digest_u64(digest, snapshot.stats.N[action]);
-    uint64_t q_bits = 0;
-    static_assert(sizeof(q_bits) == sizeof(snapshot.stats.Q[action]),
-                  "unexpected double size");
-    std::memcpy(&q_bits, &snapshot.stats.Q[action], sizeof(q_bits));
-    digest = digest_u64(digest, q_bits);
-  }
-  return {digest, snapshot.stats.total_visits, tree.size()};
-}
-
-Result run_shared_tree(const Arguments &arguments, const Fixture &fixture) {
-  if (arguments.warmup) {
-    const SharedRun warmup = shared_tree_operations(
-        arguments, fixture, arguments.warmup, nullptr, nullptr);
-    benchmark_sink ^= warmup.digest;
-  }
-  Result result;
-  result.operations = arguments.iterations;
-  const SharedRun run =
-      shared_tree_operations(arguments, fixture, arguments.iterations,
-                             &result.perf, &result.elapsed_ns);
-  result.digest = run.digest;
-  result.counters.integer("tree_size", run.tree_size);
-  result.counters.integer("root_visits", run.total_visits);
-  result.semantics.boolean("virtual_loss_balanced", true);
-  result.semantics.string("tree_backend", arguments.tree_backend);
-  result.semantics.string(
-      "root_key", std::to_string(exact_tree_key(fixture).position_hash));
-  benchmark_sink ^= result.digest;
-  return result;
-}
-
-struct ParallelSchedulerRun {
-  mcts_parallel::ParallelSearchResult search;
-  uint64_t callback_batches = 0;
-  uint64_t callback_items = 0;
-};
-
-ParallelSchedulerRun
-parallel_scheduler_search(const Arguments &arguments, const Fixture &fixture,
-                          uint64_t simulations, PerfAccumulator *perf,
-                          uint64_t *elapsed_ns, MCTS *retained_mcts = nullptr) {
-  std::unique_ptr<MCTS> owned_mcts;
-  if (!retained_mcts)
-    owned_mcts = std::make_unique<MCTS>(mcts_config(arguments), arguments.seed);
-  MCTS &mcts = retained_mcts ? *retained_mcts : *owned_mcts;
-  mcts_parallel::ParallelSearchOptions options;
-  options.num_threads = arguments.threads;
-  options.batch_size = arguments.batch_size;
-  options.batch_wait_us = 200;
-  options.max_inflight =
-      std::max<uint32_t>(arguments.threads * 4, arguments.batch_size * 2);
-  options.deterministic_epoch_size = arguments.batch_size;
-  options.num_simulations = simulations;
-  options.master_seed = arguments.seed;
-  options.search_nonce = 0;
-  options.evaluator_version = 0x4353504c454e444fULL;
-  options.tree_backend = arguments.tree_backend == "coarse"
-                             ? mcts_parallel::TreeBackend::Coarse
-                             : mcts_parallel::TreeBackend::Sharded;
-  options.shard_count = 64;
-
-  std::atomic<uint64_t> callback_batches{0};
-  std::atomic<uint64_t> callback_items{0};
-  const mcts_parallel::ParallelInferenceFunction inference =
-      [&](const std::vector<mcts_parallel::ParallelInferenceRequest>
-              &requests) {
-        callback_batches.fetch_add(1, std::memory_order_relaxed);
-        callback_items.fetch_add(requests.size(), std::memory_order_relaxed);
-        if (arguments.latency_us)
-          std::this_thread::sleep_for(
-              std::chrono::microseconds(arguments.latency_us));
-        std::vector<mcts_parallel::ParallelInferenceResult> results(
-            requests.size());
-        for (auto &result : results) {
-          for (size_t action = 0; action < MAX_ACTIONS; ++action)
-            result.policy[action] = static_cast<float>(action + 1);
-          result.value = {0.125f, -0.125f};
-        }
-        return results;
-      };
-
-  ParallelSchedulerRun run;
-  auto body = [&] {
-    mcts_parallel::ParallelMCTSSearcher searcher;
-    run.search = searcher.run(mcts, fixture.game, options, inference);
-  };
-  if (perf && elapsed_ns)
-    *elapsed_ns = time_once(body, *perf);
-  else
-    body();
-  run.callback_batches = callback_batches.load(std::memory_order_relaxed);
-  run.callback_items = callback_items.load(std::memory_order_relaxed);
-  return run;
-}
-
-uint64_t digest_tree_key(uint64_t digest, const TreeKey &key) noexcept {
-  digest = digest_u64(digest, key.position_hash);
-  digest = digest_u64(digest, key.key_version);
-  digest = digest_u64(digest, key.observer);
-  digest = digest_u64(digest, static_cast<uint8_t>(key.domain));
-  return digest_u64(digest, key.mode_bits);
-}
-
-struct SchedulerFormalTrace {
-  uint64_t simulations = 0;
-  uint64_t events = 0;
-  uint64_t inference_batches = 0;
-  uint64_t expansion_requests = 0;
-  uint64_t expansion_owners = 0;
-  uint64_t selected_actions = 0;
-  uint64_t inference_requests = 0;
-  uint64_t expanded_key_sequence_digest = kDigestOffset;
-  uint64_t selected_action_sequence_digest = kDigestOffset;
-  uint64_t inference_request_sequence_digest = kDigestOffset;
-  uint64_t trace_chain_digest = kDigestOffset;
-  uint64_t replay_tree_digest = kDigestOffset;
-  uint64_t initial_tree_digest = kDigestOffset;
-};
-
-SchedulerFormalTrace scheduler_formal_trace_once(const Arguments &arguments,
-                                                 const Fixture &fixture) {
-  SchedulerFormalTrace summary;
-  summary.simulations =
-      std::min<uint64_t>(arguments.iterations, kFormalTraceSimulations);
-  MCTS mcts(mcts_config(arguments), arguments.seed);
-  mcts_parallel::ParallelSearchOptions options;
-  options.num_threads = 1;
-  options.batch_size = arguments.batch_size;
-  options.batch_wait_us = 200;
-  options.max_inflight =
-      std::max<uint32_t>(options.num_threads * 4, options.batch_size * 2);
-  // This is the exact epoch size selected internally by the ordinary 1T
-  // throughput entry path before it delegates to deterministic epoch mode.
-  options.deterministic_epoch_size = options.max_inflight;
-  options.num_simulations = summary.simulations;
-  options.master_seed = arguments.seed;
-  options.search_nonce = 0;
-  options.evaluator_version = 0x4353504c454e444fULL;
-  options.tree_backend = arguments.tree_backend == "coarse"
-                             ? mcts_parallel::TreeBackend::Coarse
-                             : mcts_parallel::TreeBackend::Sharded;
-  options.shard_count = 64;
-  options.mode = mcts_parallel::ParallelSearchMode::DeterministicEpoch;
-
-  const mcts_parallel::ParallelInferenceFunction inference =
-      [&summary](const std::vector<mcts_parallel::ParallelInferenceRequest>
-                     &requests) {
-        ++summary.inference_batches;
-        summary.expanded_key_sequence_digest =
-            digest_u64(summary.expanded_key_sequence_digest, requests.size());
-        summary.inference_request_sequence_digest = digest_u64(
-            summary.inference_request_sequence_digest, requests.size());
-        for (const auto &request : requests) {
-          ++summary.expansion_requests;
-          ++summary.inference_requests;
-          summary.expanded_key_sequence_digest = digest_tree_key(
-              summary.expanded_key_sequence_digest, request.key);
-          summary.inference_request_sequence_digest =
-              digest_u64(summary.inference_request_sequence_digest,
-                         request.owner_simulation_id);
-          summary.inference_request_sequence_digest = digest_u64(
-              summary.inference_request_sequence_digest, request.pending_id);
-          summary.inference_request_sequence_digest = digest_tree_key(
-              summary.inference_request_sequence_digest, request.key);
-          for (float feature : request.features)
-            summary.inference_request_sequence_digest = digest_float(
-                summary.inference_request_sequence_digest, feature);
-          summary.inference_request_sequence_digest = digest_u64(
-              summary.inference_request_sequence_digest,
-              mcts_action_mask::from_dense(request.owner_world_mask));
-        }
-        std::vector<mcts_parallel::ParallelInferenceResult> results(
-            requests.size());
-        for (auto &result : results) {
-          for (size_t action = 0; action < MAX_ACTIONS; ++action)
-            result.policy[action] = static_cast<float>(action + 1);
-          result.value = {0.125f, -0.125f};
-        }
-        return results;
-      };
-
-  mcts_parallel::DeterministicTrace trace;
-  mcts_parallel::ParallelMCTSSearcher searcher;
-  const auto search =
-      searcher.run(mcts, fixture.game, options, inference, 1.0f, &trace);
-  if (search.partial ||
-      search.stop_reason != mcts_parallel::SearchStopReason::Completed ||
-      search.ledger.completed() != summary.simulations)
-    throw std::runtime_error("scheduler formal trace did not complete");
-  trace.verify();
-  summary.events = trace.events.size();
-  summary.initial_tree_digest = trace.initial_tree_digest;
-  summary.trace_chain_digest = trace.previous_chain;
-  summary.replay_tree_digest = mcts_parallel::replay_deterministic_trace(trace);
-  if (!trace.events.empty() &&
-      summary.replay_tree_digest != trace.events.back().tree_digest)
-    throw std::runtime_error("scheduler formal trace replay digest mismatch");
-
-  summary.selected_action_sequence_digest =
-      digest_u64(summary.selected_action_sequence_digest, trace.events.size());
-  for (const auto &event : trace.events) {
-    summary.selected_action_sequence_digest = digest_u64(
-        summary.selected_action_sequence_digest, event.simulation_id);
-    summary.selected_action_sequence_digest =
-        digest_u64(summary.selected_action_sequence_digest, event.path.size());
-    for (const auto &step : event.path) {
-      summary.selected_action_sequence_digest =
-          digest_i64(summary.selected_action_sequence_digest, step.action);
-      ++summary.selected_actions;
-    }
-    if (event.ticket.leaf_role == mcts_parallel::TraceLeafRole::Owner) {
-      ++summary.expansion_owners;
-    }
-  }
-  summary.expanded_key_sequence_digest = digest_u64(
-      summary.expanded_key_sequence_digest, summary.expansion_requests);
-  summary.inference_request_sequence_digest = digest_u64(
-      summary.inference_request_sequence_digest, summary.inference_requests);
-  return summary;
-}
-
-bool same_scheduler_formal_trace(const SchedulerFormalTrace &left,
-                                 const SchedulerFormalTrace &right) noexcept {
-  return left.simulations == right.simulations && left.events == right.events &&
-         left.inference_batches == right.inference_batches &&
-         left.expansion_requests == right.expansion_requests &&
-         left.expansion_owners == right.expansion_owners &&
-         left.selected_actions == right.selected_actions &&
-         left.inference_requests == right.inference_requests &&
-         left.expanded_key_sequence_digest ==
-             right.expanded_key_sequence_digest &&
-         left.selected_action_sequence_digest ==
-             right.selected_action_sequence_digest &&
-         left.inference_request_sequence_digest ==
-             right.inference_request_sequence_digest &&
-         left.trace_chain_digest == right.trace_chain_digest &&
-         left.replay_tree_digest == right.replay_tree_digest &&
-         left.initial_tree_digest == right.initial_tree_digest;
-}
-
-Result run_parallel_scheduler(const Arguments &arguments,
-                              const Fixture &fixture) {
-  if (fixture.game.requires_forced_pass())
-    throw std::runtime_error(
-        "parallel scheduler fixture requires a forced pass");
-  std::unique_ptr<MCTS> retained_mcts;
-  if (arguments.retained_tree)
-    retained_mcts =
-        std::make_unique<MCTS>(mcts_config(arguments), arguments.seed);
-  uint64_t root_visits_before = 0;
-  if (arguments.warmup) {
-    const ParallelSchedulerRun warmup =
-        parallel_scheduler_search(arguments, fixture, arguments.warmup, nullptr,
-                                  nullptr, retained_mcts.get());
-    benchmark_sink ^= warmup.search.ledger.completed();
-    if (arguments.retained_tree) {
-      root_visits_before =
-          std::accumulate(warmup.search.visits.begin(),
-                          warmup.search.visits.end(), uint64_t{0});
-    }
-  }
-
-  Result result;
-  const ParallelSchedulerRun run = parallel_scheduler_search(
-      arguments, fixture, arguments.iterations, &result.perf,
-      &result.elapsed_ns, retained_mcts.get());
-  const auto &ledger = run.search.ledger;
-  const uint64_t root_visits = std::accumulate(
-      run.search.visits.begin(), run.search.visits.end(), uint64_t{0});
-  if (ledger.completed() != arguments.iterations)
-    throw std::runtime_error("parallel scheduler completion total mismatch");
-  if (!ledger.virtual_loss_balanced())
-    throw std::runtime_error("parallel scheduler retained virtual loss");
-  if (ledger.failed != 0 || ledger.cancelled != 0 ||
-      ledger.integrity_errors != 0 || ledger.invalid_replay != 0 ||
-      ledger.duplicate_result != 0 || ledger.stale_result != 0)
-    throw std::runtime_error("parallel scheduler ledger integrity failure");
-  if (root_visits < root_visits_before ||
-      root_visits - root_visits_before != ledger.completed())
-    throw std::runtime_error("parallel scheduler root visit total mismatch");
-  const uint64_t measured_root_visits = root_visits - root_visits_before;
-  if (run.search.stop_reason != mcts_parallel::SearchStopReason::Completed ||
-      run.search.partial)
-    throw std::runtime_error("parallel scheduler returned a partial result");
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  const auto perf_value = [&](csplendor::perf::Counter counter) {
-    return result.perf.values[static_cast<size_t>(counter)];
-  };
-  const uint64_t ledger_field_increment_sum =
-      ledger.issued + ledger.selected + ledger.evaluation_owner +
-      ledger.evaluation_waiter + ledger.evaluation_requested +
-      ledger.evaluated_boards + ledger.completed_evaluated +
-      ledger.completed_terminal + ledger.completed_max_depth +
-      ledger.cancelled + ledger.failed + ledger.virtual_loss_added +
-      ledger.virtual_loss_released + ledger.reservations_committed +
-      ledger.reservations_aborted + ledger.expansion_claimed +
-      ledger.expansion_published + ledger.expansion_waited +
-      ledger.stale_result + ledger.duplicate_result + ledger.invalid_replay +
-      ledger.integrity_errors;
-  const uint64_t ledger_group_increment_sum =
-      perf_value(
-          csplendor::perf::Counter::ParallelLedgerIssuanceAtomicIncrements) +
-      perf_value(
-          csplendor::perf::Counter::ParallelLedgerSelectionAtomicIncrements) +
-      perf_value(
-          csplendor::perf::Counter::ParallelLedgerEvaluationAtomicIncrements) +
-      perf_value(
-          csplendor::perf::Counter::ParallelLedgerCompletionAtomicIncrements) +
-      perf_value(
-          csplendor::perf::Counter::ParallelLedgerReservationAtomicIncrements) +
-      perf_value(csplendor::perf::Counter::ParallelLedgerErrorAtomicIncrements);
-  if (perf_value(csplendor::perf::Counter::ParallelLedgerAtomicIncrements) !=
-          ledger_group_increment_sum ||
-      ledger_group_increment_sum != ledger_field_increment_sum) {
-    throw std::runtime_error(
-        "parallel scheduler instrumentation ledger totals disagree");
-  }
-  if (perf_value(csplendor::perf::Counter::ParallelBatchCount) !=
-          run.callback_batches ||
-      perf_value(csplendor::perf::Counter::ParallelBatchItems) !=
-          run.callback_items) {
-    throw std::runtime_error(
-        "parallel scheduler instrumentation batch totals disagree");
-  }
-#endif
-
-  uint64_t visit_digest = kDigestOffset;
-  uint64_t q_digest = kDigestOffset;
-  for (size_t action = 0; action < MAX_ACTIONS; ++action) {
-    visit_digest = digest_u64(visit_digest, run.search.visits[action]);
-    uint64_t q_bits = 0;
-    std::memcpy(&q_bits, &run.search.q_values[action], sizeof(q_bits));
-    q_digest = digest_u64(q_digest, q_bits);
-  }
-  uint64_t digest = digest_u64(kDigestOffset, ledger.completed());
-  digest = digest_u64(digest, measured_root_visits);
-  digest = digest_u64(
-      digest, ActionEncoderCpp::get_action_mask_bits_trusted(fixture.game));
-  const uint64_t root_position_hash =
-      arguments.determinization
-          ? fixture.game.board.observable_hash(
-                static_cast<uint8_t>(fixture.game.current_player()))
-          : fixture.game.board.hash();
-  digest = digest_u64(digest, root_position_hash);
-  digest = digest_u64(digest, arguments.determinization ? 1 : 0);
-  digest = digest_u64(digest, arguments.threads);
-  digest = digest_u64(digest, arguments.batch_size);
-  digest = digest_u64(digest, arguments.latency_us);
-  digest = digest_u64(digest, run.search.resolved_seed);
-  digest = digest_u64(digest, run.search.search_nonce);
-  digest = digest_u64(digest, run.search.tree_generation);
-  digest = digest_u64(digest, static_cast<uint64_t>(run.search.stop_reason));
-  result.operations = ledger.completed();
-  result.digest = digest;
-
-  result.counters.integer("tree_size", run.search.tree_size);
-  result.counters.integer("root_visits", root_visits);
-  result.counters.integer("root_visits_before", root_visits_before);
-  result.counters.integer("measured_root_visits", measured_root_visits);
-  result.counters.string("root_visit_digest", hex_digest(visit_digest));
-  result.counters.string("root_q_digest", hex_digest(q_digest));
-  result.counters.integer("issued", ledger.issued);
-  result.counters.integer("completed", ledger.completed());
-  result.counters.integer("completed_evaluated", ledger.completed_evaluated);
-  result.counters.integer("completed_terminal", ledger.completed_terminal);
-  result.counters.integer("completed_max_depth", ledger.completed_max_depth);
-  result.counters.integer("selected", ledger.selected);
-  result.counters.integer("evaluation_owners", ledger.evaluation_owner);
-  result.counters.integer("inference_requests", ledger.evaluation_requested);
-  result.counters.integer("inference_waiters", ledger.evaluation_waiter);
-  result.counters.integer("evaluated_boards", ledger.evaluated_boards);
-  result.counters.integer("callback_batches", run.callback_batches);
-  result.counters.integer("callback_items", run.callback_items);
-  result.counters.integer("max_inflight", ledger.max_inflight_observed);
-  result.counters.integer("virtual_loss_added", ledger.virtual_loss_added);
-  result.counters.integer("virtual_loss_released",
-                          ledger.virtual_loss_released);
-  result.counters.integer("reservations_committed",
-                          ledger.reservations_committed);
-  result.counters.integer("reservations_aborted", ledger.reservations_aborted);
-  result.counters.integer("expansion_claimed", ledger.expansion_claimed);
-  result.counters.integer("expansion_published", ledger.expansion_published);
-  result.counters.integer("expansion_waited", ledger.expansion_waited);
-  result.counters.integer("cancelled", ledger.cancelled);
-  result.counters.integer("failed", ledger.failed);
-  result.counters.integer("stale_result", ledger.stale_result);
-  result.counters.integer("duplicate_result", ledger.duplicate_result);
-  result.counters.integer("invalid_replay", ledger.invalid_replay);
-  result.counters.integer("integrity_errors", ledger.integrity_errors);
-
-  result.semantics.boolean("completed_exact", true);
-  result.semantics.boolean("virtual_loss_balanced", true);
-  result.semantics.boolean("ledger_integrity_ok", true);
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  result.semantics.boolean("ledger_instrumentation_totals_match", true);
-#endif
-  result.semantics.boolean("retained_tree", arguments.retained_tree);
-  result.semantics.boolean("partial", false);
-  result.semantics.integer("stop_reason",
-                           static_cast<uint64_t>(run.search.stop_reason));
-  result.semantics.integer("threads", arguments.threads);
-  result.semantics.integer("batch_size", arguments.batch_size);
-  result.semantics.integer("latency_us", arguments.latency_us);
-  result.semantics.string("tree_backend", arguments.tree_backend);
-  result.semantics.string("tree_domain",
-                          arguments.determinization ? "observable" : "exact");
-  result.semantics.string("root_key", std::to_string(root_position_hash));
-  if (arguments.threads == 1) {
-    const SchedulerFormalTrace formal =
-        scheduler_formal_trace_once(arguments, fixture);
-    const SchedulerFormalTrace repeated =
-        scheduler_formal_trace_once(arguments, fixture);
-    if (!same_scheduler_formal_trace(formal, repeated))
-      throw std::runtime_error("scheduler formal trace is not deterministic");
-    result.semantics.boolean("formal_trace_available", true);
-    result.semantics.string(
-        "formal_trace_scope",
-        "fresh_tree_untimed_deterministic_epoch_1t_owner_leaf_order");
-    result.semantics.string(
-        "formal_trace_latency_model",
-        "latency_sleep_omitted_evaluator_outputs_identical");
-    result.semantics.integer("formal_trace_simulations", formal.simulations);
-    result.semantics.integer("formal_trace_events", formal.events);
-    result.semantics.integer("formal_trace_inference_batches",
-                             formal.inference_batches);
-    result.semantics.integer("formal_trace_expansion_requests",
-                             formal.expansion_requests);
-    result.semantics.integer("formal_trace_expansion_owners",
-                             formal.expansion_owners);
-    result.semantics.integer("formal_trace_selected_actions",
-                             formal.selected_actions);
-    result.semantics.integer("formal_trace_inference_requests",
-                             formal.inference_requests);
-    result.semantics.string("formal_expanded_key_sequence_digest",
-                            hex_digest(formal.expanded_key_sequence_digest));
-    result.semantics.string("formal_selected_action_sequence_digest",
-                            hex_digest(formal.selected_action_sequence_digest));
-    result.semantics.string(
-        "formal_inference_request_sequence_digest",
-        hex_digest(formal.inference_request_sequence_digest));
-    result.semantics.string("formal_deterministic_trace_chain_digest",
-                            hex_digest(formal.trace_chain_digest));
-    result.semantics.string("formal_replay_tree_digest",
-                            hex_digest(formal.replay_tree_digest));
-    result.semantics.string("formal_initial_tree_digest",
-                            hex_digest(formal.initial_tree_digest));
-    result.semantics.boolean("formal_trace_repeatable", true);
-  } else {
-    result.semantics.boolean("formal_trace_available", false);
-    result.semantics.string(
-        "formal_trace_unavailable_reason",
-        "formal deterministic trace is defined only for threads=1");
-  }
-  benchmark_sink ^= result.digest;
-  return result;
-}
-
-struct RootParallelRun {
-  mcts_parallel::RootParallelResult search;
-  uint64_t callback_batches = 0;
-  uint64_t callback_items = 0;
-};
-
-RootParallelRun root_parallel_search(const Arguments &arguments,
-                                     const Fixture &fixture,
-                                     uint64_t simulations,
-                                     PerfAccumulator *perf,
-                                     uint64_t *elapsed_ns) {
-  MCTSConfig config = mcts_config(arguments);
-  mcts_parallel::ParallelSearchOptions options;
-  options.batch_size = arguments.batch_size;
-  options.batch_wait_us = 200;
-  options.deterministic_epoch_size = arguments.batch_size;
-  options.master_seed = arguments.seed;
-  options.search_nonce = 0;
-  options.evaluator_version = 0x4353504c454e444fULL;
-  // Root parallelism uses independent 1T worker trees. Keep the worker
-  // backend aligned with the established CSV benchmark rather than coupling
-  // this workload to the shared-tree backend argument.
-  options.tree_backend = mcts_parallel::TreeBackend::Coarse;
-  options.shard_count = 64;
-
-  std::atomic<uint64_t> callback_batches{0};
-  std::atomic<uint64_t> callback_items{0};
-  const mcts_parallel::ParallelEvaluatorFactory factory =
-      [&](uint32_t) -> mcts_parallel::ParallelInferenceFunction {
-    return [&](const std::vector<mcts_parallel::ParallelInferenceRequest>
-                   &requests) {
-      callback_batches.fetch_add(1, std::memory_order_relaxed);
-      callback_items.fetch_add(requests.size(), std::memory_order_relaxed);
-      if (arguments.latency_us)
-        std::this_thread::sleep_for(
-            std::chrono::microseconds(arguments.latency_us));
-      std::vector<mcts_parallel::ParallelInferenceResult> results(
-          requests.size());
-      for (auto &inference : results) {
-        for (size_t action = 0; action < MAX_ACTIONS; ++action)
-          inference.policy[action] = static_cast<float>(action + 1);
-        inference.value = {0.1f, -0.1f};
-      }
-      return results;
-    };
-  };
-
-  RootParallelRun run;
-  auto body = [&] {
-    run.search = mcts_parallel::run_root_parallel(
-        config, fixture.game, simulations, arguments.threads, options, factory);
-  };
-  if (perf && elapsed_ns)
-    *elapsed_ns = time_once(body, *perf);
-  else
-    body();
-  run.callback_batches = callback_batches.load(std::memory_order_relaxed);
-  run.callback_items = callback_items.load(std::memory_order_relaxed);
-  return run;
-}
-
-void validate_root_parallel_run(const RootParallelRun &run,
-                                uint64_t simulations,
-                                uint32_t requested_workers) {
-  const auto &merged = run.search.merged;
-  const auto &ledger = merged.ledger;
-  if (run.search.workers.size() != requested_workers)
-    throw std::runtime_error("root-parallel worker result count mismatch");
-  if (ledger.completed() != simulations || ledger.issued != simulations)
-    throw std::runtime_error("root-parallel completion total mismatch");
-  if (!ledger.virtual_loss_balanced())
-    throw std::runtime_error("root-parallel retained virtual loss");
-  if (ledger.failed != 0 || ledger.cancelled != 0 ||
-      ledger.integrity_errors != 0 || ledger.invalid_replay != 0 ||
-      ledger.duplicate_result != 0 || ledger.stale_result != 0)
-    throw std::runtime_error("root-parallel ledger integrity failure");
-  if (merged.stop_reason != mcts_parallel::SearchStopReason::Completed ||
-      merged.partial)
-    throw std::runtime_error("root-parallel returned a partial result");
-
-  const uint64_t root_visits =
-      std::accumulate(merged.visits.begin(), merged.visits.end(), uint64_t{0});
-  if (root_visits != simulations)
-    throw std::runtime_error("root-parallel root visit total mismatch");
-
-  uint64_t worker_tree_size = 0;
-  uint64_t worker_completed = 0;
-  const uint64_t quotient = simulations / requested_workers;
-  const uint64_t remainder = simulations % requested_workers;
-  for (uint32_t worker_index = 0; worker_index < requested_workers;
-       ++worker_index) {
-    const auto &worker = run.search.workers[worker_index];
-    const uint64_t expected =
-        quotient + (worker_index < remainder ? uint64_t{1} : uint64_t{0});
-    if (worker.ledger.completed() != expected ||
-        !worker.ledger.virtual_loss_balanced())
-      throw std::runtime_error("root-parallel worker budget mismatch");
-    if (expected != 0 &&
-        (worker.stop_reason != mcts_parallel::SearchStopReason::Completed ||
-         worker.partial))
-      throw std::runtime_error("root-parallel worker returned partial result");
-    const uint64_t worker_root_visits = std::accumulate(
-        worker.visits.begin(), worker.visits.end(), uint64_t{0});
-    if (worker_root_visits != expected)
-      throw std::runtime_error("root-parallel worker root visits mismatch");
-    worker_completed += worker.ledger.completed();
-    worker_tree_size += worker.tree_size;
-  }
-  if (worker_completed != simulations || worker_tree_size != merged.tree_size)
-    throw std::runtime_error("root-parallel worker merge mismatch");
-
-  const uint64_t active_workers =
-      std::min<uint64_t>(requested_workers, simulations);
-  if (run.search.duplicate_root_evaluations_avoided + 1 != active_workers)
-    throw std::runtime_error(
-        "root-parallel duplicate-root accounting mismatch");
-}
-
-Result run_root_parallel(const Arguments &arguments, const Fixture &fixture) {
-  if (fixture.game.requires_forced_pass())
-    throw std::runtime_error("root-parallel fixture requires a forced pass");
-  if (arguments.retained_tree)
-    throw std::invalid_argument(
-        "root_parallel uses independent warmup and does not retain trees");
-
-  if (arguments.warmup) {
-    const RootParallelRun warmup = root_parallel_search(
-        arguments, fixture, arguments.warmup, nullptr, nullptr);
-    validate_root_parallel_run(warmup, arguments.warmup, arguments.threads);
-    benchmark_sink ^= warmup.search.merged.tree_size ^
-                      warmup.search.merged.ledger.completed();
-  }
-
-  Result result;
-  const RootParallelRun run =
-      root_parallel_search(arguments, fixture, arguments.iterations,
-                           &result.perf, &result.elapsed_ns);
-  validate_root_parallel_run(run, arguments.iterations, arguments.threads);
-
-  const auto &merged = run.search.merged;
-  const auto &ledger = merged.ledger;
-  const uint64_t root_visits =
-      std::accumulate(merged.visits.begin(), merged.visits.end(), uint64_t{0});
-  const auto best =
-      std::max_element(merged.visits.begin(), merged.visits.end());
-  const size_t selected_action =
-      static_cast<size_t>(std::distance(merged.visits.begin(), best));
-  const ActionMaskBits root_mask =
-      ActionEncoderCpp::get_action_mask_bits_trusted(fixture.game);
-  if (root_visits == 0 ||
-      !mcts_action_mask::contains(root_mask, selected_action))
-    throw std::runtime_error("root-parallel selected an illegal root action");
-  const Action selected = ActionEncoderCpp::decode_trusted(
-      static_cast<int>(selected_action), fixture.game);
-  if (selected.type == ACTION_TYPE_COUNT || !fixture.game.is_legal(selected))
-    throw std::runtime_error("root-parallel selected action failed decoding");
-
-  uint64_t visit_digest = kDigestOffset;
-  uint64_t q_digest = kDigestOffset;
-  uint64_t probability_digest = kDigestOffset;
-  for (size_t action = 0; action < MAX_ACTIONS; ++action) {
-    visit_digest = digest_u64(visit_digest, merged.visits[action]);
-    uint64_t q_bits = 0;
-    std::memcpy(&q_bits, &merged.q_values[action], sizeof(q_bits));
-    q_digest = digest_u64(q_digest, q_bits);
-    probability_digest =
-        digest_float(probability_digest, merged.probabilities[action]);
-  }
-
-  uint64_t worker_digest = kDigestOffset;
-  for (size_t worker_index = 0; worker_index < run.search.workers.size();
-       ++worker_index) {
-    const auto &worker = run.search.workers[worker_index];
-    worker_digest = digest_u64(worker_digest, worker_index);
-    worker_digest = digest_u64(worker_digest, worker.ledger.completed());
-    worker_digest = digest_u64(worker_digest, worker.tree_size);
-    worker_digest =
-        digest_u64(worker_digest, worker.ledger.evaluation_requested);
-    worker_digest = digest_u64(worker_digest, worker.ledger.evaluation_waiter);
-    for (size_t action = 0; action < MAX_ACTIONS; ++action) {
-      worker_digest = digest_u64(worker_digest, worker.visits[action]);
-      uint64_t q_bits = 0;
-      std::memcpy(&q_bits, &worker.q_values[action], sizeof(q_bits));
-      worker_digest = digest_u64(worker_digest, q_bits);
-    }
-  }
-
-  const uint8_t root_observer =
-      static_cast<uint8_t>(fixture.game.current_player());
-  const uint64_t root_position_hash =
-      arguments.determinization
-          ? fixture.game.board.observable_hash(root_observer)
-          : fixture.game.board.hash();
-  uint64_t digest = digest_u64(kDigestOffset, ledger.completed());
-  digest = digest_u64(digest, merged.tree_size);
-  digest = digest_u64(digest, ledger.evaluation_requested);
-  digest = digest_u64(digest, ledger.evaluation_waiter);
-  digest = digest_u64(digest, root_visits);
-  digest = digest_u64(digest, selected_action);
-  digest = digest_u64(digest, selected.pack());
-  digest = digest_u64(digest, visit_digest);
-  digest = digest_u64(digest, q_digest);
-  digest = digest_u64(digest, probability_digest);
-  digest = digest_u64(digest, worker_digest);
-  digest = digest_u64(digest, root_position_hash);
-  digest = digest_u64(digest, arguments.determinization ? 1 : 0);
-  digest = digest_u64(digest, arguments.threads);
-  digest = digest_u64(digest, arguments.batch_size);
-  digest = digest_u64(digest, arguments.latency_us);
-  digest = digest_u64(digest, arguments.seed);
-  digest = digest_u64(digest, merged.resolved_seed);
-  digest = digest_u64(digest, merged.search_nonce);
-  digest = digest_u64(digest, merged.tree_generation);
-  digest = digest_u64(digest, run.search.duplicate_root_evaluations_avoided);
-
-  result.operations = ledger.completed();
-  result.digest = digest;
-  result.counters.integer("tree_size", merged.tree_size);
-  result.counters.integer("root_visits", root_visits);
-  result.counters.integer("root_visits_before", 0);
-  result.counters.integer("measured_root_visits", root_visits);
-  result.counters.string("root_visit_digest", hex_digest(visit_digest));
-  result.counters.string("root_q_digest", hex_digest(q_digest));
-  result.counters.integer("issued", ledger.issued);
-  result.counters.integer("completed", ledger.completed());
-  result.counters.integer("completed_evaluated", ledger.completed_evaluated);
-  result.counters.integer("completed_terminal", ledger.completed_terminal);
-  result.counters.integer("completed_max_depth", ledger.completed_max_depth);
-  result.counters.integer("selected", ledger.selected);
-  result.counters.integer("evaluation_owners", ledger.evaluation_owner);
-  result.counters.integer("inference_requests", ledger.evaluation_requested);
-  result.counters.integer("inference_waiters", ledger.evaluation_waiter);
-  result.counters.integer("evaluated_boards", ledger.evaluated_boards);
-  result.counters.integer("callback_batches", run.callback_batches);
-  result.counters.integer("callback_items", run.callback_items);
-  result.counters.integer("max_inflight", ledger.max_inflight_observed);
-  result.counters.integer("virtual_loss_added", ledger.virtual_loss_added);
-  result.counters.integer("virtual_loss_released",
-                          ledger.virtual_loss_released);
-  result.counters.integer("reservations_committed",
-                          ledger.reservations_committed);
-  result.counters.integer("reservations_aborted", ledger.reservations_aborted);
-  result.counters.integer("expansion_claimed", ledger.expansion_claimed);
-  result.counters.integer("expansion_published", ledger.expansion_published);
-  result.counters.integer("expansion_waited", ledger.expansion_waited);
-  result.counters.integer("cancelled", ledger.cancelled);
-  result.counters.integer("failed", ledger.failed);
-  result.counters.integer("stale_result", ledger.stale_result);
-  result.counters.integer("duplicate_result", ledger.duplicate_result);
-  result.counters.integer("invalid_replay", ledger.invalid_replay);
-  result.counters.integer("integrity_errors", ledger.integrity_errors);
-
-  result.semantics.boolean("completed_exact", true);
-  result.semantics.boolean("virtual_loss_balanced", true);
-  result.semantics.boolean("ledger_integrity_ok", true);
-  result.semantics.boolean("worker_budgets_exact", true);
-  result.semantics.boolean("worker_tree_merge_exact", true);
-  result.semantics.boolean("warmup_independent", true);
-  result.semantics.boolean("retained_tree", false);
-  result.semantics.boolean("partial", false);
-  result.semantics.integer("stop_reason",
-                           static_cast<uint64_t>(merged.stop_reason));
-  result.semantics.integer("threads", arguments.threads);
-  result.semantics.integer(
-      "active_workers",
-      std::min<uint64_t>(arguments.threads, arguments.iterations));
-  result.semantics.integer("batch_size", arguments.batch_size);
-  result.semantics.integer("latency_us", arguments.latency_us);
-  result.semantics.integer("master_seed", arguments.seed);
-  result.semantics.integer("resolved_seed", merged.resolved_seed);
-  result.semantics.integer("search_nonce", merged.search_nonce);
-  result.semantics.integer("rng_version", merged.rng_version);
-  result.semantics.integer("tree_generation", merged.tree_generation);
-  result.semantics.integer("duplicate_root_evaluations_avoided",
-                           run.search.duplicate_root_evaluations_avoided);
-  result.semantics.integer("selected_action_index", selected_action);
-  result.semantics.string("selected_action_code",
-                          std::to_string(selected.pack()));
-  result.semantics.integer("selected_action_visits", *best);
-  result.semantics.boolean("selected_action_legal", true);
-  result.semantics.string("root_probability_digest",
-                          hex_digest(probability_digest));
-  result.semantics.string("worker_result_digest", hex_digest(worker_digest));
-  result.semantics.string("tree_backend", "coarse_independent_worker_trees");
-  result.semantics.string("tree_domain",
-                          arguments.determinization ? "observable" : "exact");
-  result.semantics.integer("root_observer", root_observer);
-  result.semantics.string("root_key", std::to_string(root_position_hash));
   benchmark_sink ^= result.digest;
   return result;
 }
@@ -3288,7 +2076,6 @@ Result run_layout_probe(const Arguments &, const Fixture &fixture) {
         digest = digest_u64(digest, sizeof(PlayerState));
         digest = digest_u64(digest, sizeof(Board));
         digest = digest_u64(digest, sizeof(Game));
-        digest = digest_u64(digest, sizeof(MCTSNode));
         digest = digest_u64(digest, solver_tt.reveal_state_key);
         digest = digest_u64(digest, solver_tt.reveal_depth_key);
         digest = digest_u64(digest, solver_tt.reveal_exact_state_key);
@@ -3329,7 +2116,6 @@ Result run_layout_probe(const Arguments &, const Fixture &fixture) {
   result.semantics.integer("sizeof_player_state", sizeof(PlayerState));
   result.semantics.integer("sizeof_board", sizeof(Board));
   result.semantics.integer("sizeof_game", sizeof(Game));
-  result.semantics.integer("sizeof_mcts_node", sizeof(MCTSNode));
   result.semantics.integer("sizeof_reveal_state_key",
                            solver_tt.reveal_state_key);
   result.semantics.integer("sizeof_reveal_depth_key",
@@ -3453,7 +2239,6 @@ void emit_result(const std::string &workload, const Arguments &arguments,
   result.semantics.integer("observer", arguments.observer);
   result.semantics.boolean("simple_payment_mode",
                            arguments.simple_payment_mode);
-  result.semantics.boolean("determinization", arguments.determinization);
   result.semantics.integer("warmup_operations", arguments.warmup);
   result.semantics.string("rss_kind", "current_resident_set");
 
@@ -3518,24 +2303,12 @@ Result dispatch(const std::string &workload, const Arguments &arguments,
     return run_determinization_clone(arguments, fixture);
   if (workload == "state_encoder")
     return run_state_encoder(arguments, fixture);
-  if (workload == "action_mask")
-    return run_action_mask(arguments, fixture);
   if (workload == "v3_payment_encode" || workload == "v3_payment_decode")
     return run_v3_payment(arguments, workload == "v3_payment_encode");
   if (workload == "v3_action_mask")
     return run_v3_mask(arguments, fixture);
   if (workload == "v3_selfplay")
     return run_v3_selfplay(arguments);
-  if (workload == "decode_apply")
-    return run_decode_apply(arguments, transitions);
-  if (workload == "legacy_mcts")
-    return run_legacy_mcts(arguments, fixture);
-  if (workload == "shared_tree")
-    return run_shared_tree(arguments, fixture);
-  if (workload == "parallel_scheduler")
-    return run_parallel_scheduler(arguments, fixture);
-  if (workload == "root_parallel")
-    return run_root_parallel(arguments, fixture);
   if (workload == "board_copy_restore")
     return run_board_copy_restore(arguments, fixture);
   if (workload == "solver_state_key")

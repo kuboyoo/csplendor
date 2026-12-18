@@ -1,10 +1,6 @@
-"""Binding ownership, batch schema, and GIL contracts."""
+"""Binding ownership contracts."""
 
-import gc
-
-import numpy as np
-
-from csplendor import MCTS, Game, MCTSConfig
+from csplendor import Game
 
 
 def _board_value_signature(board):
@@ -24,13 +20,6 @@ def _board_value_signature(board):
             for player in board.players
         ),
     )
-
-
-def _batch_mcts():
-    config = MCTSConfig()
-    config.use_determinization = False
-    config.use_dirichlet_noise = False
-    return MCTS(config)
 
 
 def test_board_collection_getters_are_independent_value_copies_and_round_trip():
@@ -67,56 +56,3 @@ def test_board_collection_getters_are_independent_value_copies_and_round_trip():
         board.set_player(index, copied_player)
     assert _board_value_signature(board) == expected
     assert board.hash() == expected_hash
-
-
-def test_batch_request_arrays_are_owned_independent_and_applyable():
-    mcts = _batch_mcts()
-    request = mcts.prepare_batch_simulations(Game(seed=42), 0, 2, 1, None)
-
-    assert set(request) == {
-        "flat_boards", "flat_valids", "leaf_world_counts", "leaf_hashes",
-        "leaf_paths", "terminals", "total_boards", "num_leaves",
-        "tree_generation",
-    }
-    assert request["num_leaves"] == len(request["leaf_hashes"])
-    assert request["num_leaves"] == len(request["leaf_world_counts"])
-    assert request["num_leaves"] == len(request["leaf_paths"])
-    assert request["total_boards"] == len(request["flat_boards"])
-    assert request["total_boards"] == len(request["flat_valids"])
-    assert request["total_boards"] == sum(request["leaf_world_counts"])
-
-    for board, valid in zip(request["flat_boards"], request["flat_valids"]):
-        assert board.shape == (196,)
-        assert board.dtype == np.float32
-        assert board.flags["OWNDATA"] and board.flags["WRITEABLE"]
-        assert board.flags["C_CONTIGUOUS"]
-        assert board.base is None
-        assert valid.shape == (48,)
-        assert valid.dtype == np.uint8
-        assert valid.flags["OWNDATA"] and valid.flags["WRITEABLE"]
-        assert valid.flags["C_CONTIGUOUS"]
-        assert valid.base is None
-
-    for path in request["leaf_paths"]:
-        assert isinstance(path, list)
-        assert all(isinstance(entry, tuple) and len(entry) == 3 for entry in path)
-
-    if len(request["flat_boards"]) > 1:
-        second_board = request["flat_boards"][1].copy()
-        second_valid = request["flat_valids"][1].copy()
-        request["flat_boards"][0][0] += 1.0
-        request["flat_valids"][0][0] ^= 1
-        np.testing.assert_array_equal(request["flat_boards"][1], second_board)
-        np.testing.assert_array_equal(request["flat_valids"][1], second_valid)
-
-    retained_board = request["flat_boards"][0]
-    retained_snapshot = retained_board.copy()
-    del request
-    gc.collect()
-    np.testing.assert_array_equal(retained_board, retained_snapshot)
-
-    request = mcts.prepare_batch_simulations(Game(seed=42), 0, 2, 1, None)
-    policies = [np.ones(48, dtype=np.float32) for _ in request["flat_boards"]]
-    values = [np.array([0.2, -0.2], dtype=np.float32) for _ in request["flat_boards"]]
-    mcts.apply_batch_results(request, policies, values)
-    assert mcts.tree_size() >= 1

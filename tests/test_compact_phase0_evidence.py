@@ -27,7 +27,7 @@ def _sample(side, pair_index, rate, native_rss, runner_rss):
         "runner_rss_kib": runner_rss,
         "records": [
             {
-                "workload": "shared_tree",
+                "workload": "legal_codes",
                 "fixture": "midgame_250",
                 "digest": "semantic-digest",
                 "rate_per_second": rate,
@@ -42,9 +42,9 @@ def _sample(side, pair_index, rate, native_rss, runner_rss):
                 },
                 "counters": {
                     "instrumentation_enabled": False,
-                    "root_visit_digest": "root-visits",
-                    "root_q_digest": "root-q",
-                    "selected": 100,
+                    "nodes": "root-visits",
+                    "memo_hits": "root-q",
+                    "tt_hits": 100,
                     # Measurement counters may vary and are deliberately omitted
                     # from committed canonical correctness evidence.
                     "global_allocation_calls": pair_index + (side == "B"),
@@ -134,7 +134,7 @@ def _raw_payload():
                 "pairs": pairs,
                 "comparison": [
                     {
-                        "workload": "shared_tree",
+                        "workload": "legal_codes",
                         "fixture": "midgame_250",
                         "digest": "semantic-digest",
                         "absolute": {
@@ -184,7 +184,7 @@ def test_compacts_every_pair_and_fixed_slot_chain_atomically(tmp_path):
     assert experiment["source"]["size_bytes"] == raw.stat().st_size
     case = experiment["cases"][0]
     assert case["manifest_binary_identities"]["A"]["sha256"] == _SHA_A
-    assert case["workload"] == "shared_tree"
+    assert case["workload"] == "legal_codes"
     assert case["canonical_semantics"] == {
         "correct": True,
         "fixture_ordered_legal_digest": "ordered-legal-digest",
@@ -194,9 +194,9 @@ def test_compacts_every_pair_and_fixed_slot_chain_atomically(tmp_path):
         "contract_schema": "csplendor.counter_contract.v1",
         "configuration": {"instrumentation_enabled": False},
         "correctness": {
-            "root_q_digest": "root-q",
-            "root_visit_digest": "root-visits",
-            "selected": 100,
+            "memo_hits": "root-q",
+            "nodes": "root-visits",
+            "tt_hits": 100,
         },
     }
     assert "global_allocation_calls" not in json.dumps(case["canonical_counters"])
@@ -281,7 +281,7 @@ def test_rejects_semantics_or_correctness_counter_drift(tmp_path):
 
     counter_drift = _raw_payload()
     counter_drift["cases"][0]["pairs"][1]["A"]["records"][0]["counters"][
-        "root_visit_digest"
+        "nodes"
     ] = "changed"
     _write_raw(raw, counter_drift)
     with pytest.raises(

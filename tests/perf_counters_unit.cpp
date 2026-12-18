@@ -46,10 +46,6 @@ void test_counter_contract() {
   CSPLENDOR_PERF_ADD(ExactHashCalls, ++unevaluated);
   CSPLENDOR_PERF_MAX(ExactHashCacheHits, ++unevaluated);
   CSPLENDOR_PERF_HASH_FIELDS(true, ++unevaluated);
-  CSPLENDOR_PERF_RESERVATION_OCCUPANCY(++unevaluated);
-  CSPLENDOR_PERF_LIVE_RESERVATION_INSERT(++unevaluated, ++unevaluated);
-  CSPLENDOR_PERF_LEDGER_ADD(ParallelLedgerErrorAtomicIncrements, ++unevaluated);
-  CSPLENDOR_PERF_TRAVERSAL_DEPTH(++unevaluated);
   check(unevaluated == 0);
 #endif
 
@@ -131,20 +127,6 @@ void test_detailed_instrumentation_contract() {
       CSPLENDOR_PERF_TT_KEY_COMPARISON();
     CSPLENDOR_PERF_TT_PROBE_FINISH(probe5);
   }
-  CSPLENDOR_PERF_RESERVATION_OCCUPANCY(0);
-  CSPLENDOR_PERF_RESERVATION_OCCUPANCY(4);
-  CSPLENDOR_PERF_LIVE_RESERVATION_INSERT(1, 1);
-  CSPLENDOR_PERF_LIVE_RESERVATION_INSERT(1, 13);
-  CSPLENDOR_PERF_LEDGER_ADD(ParallelLedgerIssuanceAtomicIncrements, 1);
-  CSPLENDOR_PERF_LEDGER_ADD(ParallelLedgerSelectionAtomicIncrements, 2);
-  CSPLENDOR_PERF_LEDGER_ADD(ParallelLedgerEvaluationAtomicIncrements, 3);
-  CSPLENDOR_PERF_LEDGER_ADD(ParallelLedgerCompletionAtomicIncrements, 4);
-  CSPLENDOR_PERF_LEDGER_ADD(ParallelLedgerReservationAtomicIncrements, 5);
-  CSPLENDOR_PERF_LEDGER_ADD(ParallelLedgerErrorAtomicIncrements, 6);
-  {
-    CSPLENDOR_PERF_BLOCKING_SCOPE(worker_wait, Worker);
-    CSPLENDOR_PERF_ADD(ParallelQueueWaitNanoseconds, 7);
-  }
 
   const Snapshot details = csplendor::perf::snapshot();
   check(details.get(Counter::SolverTtProbes) == 5);
@@ -160,23 +142,6 @@ void test_detailed_instrumentation_contract() {
             details.get(Counter::SolverTtProbeLength2) +
             details.get(Counter::SolverTtProbeLength3To4) +
             details.get(Counter::SolverTtProbeLength5Plus));
-  check(details.get(Counter::ParallelReservationOccupancySamples) == 2);
-  check(details.get(Counter::ParallelReservationOccupancy0) == 1);
-  check(details.get(Counter::ParallelReservationOccupancy4Plus) == 1);
-  check(details.get(Counter::ParallelLiveReservationAllocations) == 2);
-  check(details.get(Counter::ParallelLiveReservationRehashes) == 1);
-  const uint64_t ledger_group_sum =
-      details.get(Counter::ParallelLedgerIssuanceAtomicIncrements) +
-      details.get(Counter::ParallelLedgerSelectionAtomicIncrements) +
-      details.get(Counter::ParallelLedgerEvaluationAtomicIncrements) +
-      details.get(Counter::ParallelLedgerCompletionAtomicIncrements) +
-      details.get(Counter::ParallelLedgerReservationAtomicIncrements) +
-      details.get(Counter::ParallelLedgerErrorAtomicIncrements);
-  check(details.get(Counter::ParallelLedgerAtomicIncrements) ==
-        ledger_group_sum);
-  check(ledger_group_sum == 21);
-  check(details.get(Counter::ParallelQueueWaitNanoseconds) == 7);
-  check(details.get(Counter::ParallelWorkerIdleNanoseconds) == 7);
 
   Game game(42);
   csplendor::perf::reset();
@@ -200,7 +165,7 @@ void test_concurrent_counter_updates() {
       for (uint64_t increment = 0; increment < increments_per_thread;
            ++increment) {
         csplendor::perf::add(Counter::ExactHashCalls);
-        csplendor::perf::update_max(Counter::ParallelReservationOccupancyMax,
+        csplendor::perf::update_max(Counter::SolverPathDepthMax,
                                     thread_index * increments_per_thread +
                                         increment + 1);
       }
@@ -212,7 +177,7 @@ void test_concurrent_counter_updates() {
   const Snapshot concurrent = csplendor::perf::snapshot();
   check(concurrent.get(Counter::ExactHashCalls) ==
         thread_count * increments_per_thread);
-  check(concurrent.get(Counter::ParallelReservationOccupancyMax) ==
+  check(concurrent.get(Counter::SolverPathDepthMax) ==
         thread_count * increments_per_thread);
 #endif
 }
@@ -224,35 +189,5 @@ int main() {
   test_path_comparison_counter();
   test_detailed_instrumentation_contract();
   test_concurrent_counter_updates();
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  csplendor::perf::reset();
-  check(csplendor::perf::traversal_depth() == -1);
-  {
-    CSPLENDOR_PERF_TRAVERSAL_DEPTH(0);
-    CSPLENDOR_PERF_RESERVATION_OCCUPANCY(32);
-    csplendor::perf::record_traversal_lock(0, true, 10);
-    csplendor::perf::record_traversal_lock(0, false, 20);
-    {
-      CSPLENDOR_PERF_TRAVERSAL_DEPTH(1);
-      CSPLENDOR_PERF_RESERVATION_OCCUPANCY(4);
-    }
-    check(csplendor::perf::traversal_depth() == 0);
-    std::thread worker([] {
-      check(csplendor::perf::traversal_depth() == -1);
-      CSPLENDOR_PERF_TRAVERSAL_DEPTH(9);
-      CSPLENDOR_PERF_RESERVATION_OCCUPANCY(1);
-    });
-    worker.join();
-  }
-  check(csplendor::perf::traversal_depth() == -1);
-  const auto levels = csplendor::perf::snapshot();
-  check(levels.get(Counter::ParallelTraversalRootReservationMax) == 32);
-  check(levels.get(Counter::ParallelTraversalRootReservationSixteenPlus) == 1);
-  check(levels.get(Counter::ParallelTraversalRootLockAcquisitions) == 1);
-  check(levels.get(Counter::ParallelTraversalRootLockWaitNanoseconds) == 10);
-  check(levels.get(Counter::ParallelTraversalRootLockHoldNanoseconds) == 20);
-  check(levels.get(Counter::ParallelTraversalDepthOneReservationMax) == 4);
-  check(levels.get(Counter::ParallelTraversalDeepReservationMax) == 1);
-#endif
   return 0;
 }

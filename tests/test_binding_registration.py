@@ -11,8 +11,8 @@ def test_module_registration_order_is_explicit():
         "bind_domain(module);",
         "bind_rules(module);",
         "bind_encoding(module);",
-        "bind_mcts(module);",
         "bind_solvers(module);",
+        "bind_mcts_v3(module);",
     ]
 
     positions = [source.index(call) for call in calls]
@@ -21,7 +21,7 @@ def test_module_registration_order_is_explicit():
     assert len(source.splitlines()) <= 20
 
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-    for section in ("domain", "rules", "encoding", "mcts", "solvers"):
+    for section in ("domain", "rules", "encoding", "solvers", "mcts_v3"):
         assert f"src/bindings_{section}.cpp" in cmake
 
 
@@ -33,8 +33,7 @@ game = native.Game(42)
 assert isinstance(game.board, native.Board)
 assert isinstance(game.legal_actions[0], native.Action)
 assert len(native.StateEncoder.encode(game)) == 196
-config = native.MCTSConfig()
-assert native.MCTS(config).tree_size() == 0
+assert native.V3SearchSession(native.V3SearchConfig()) is not None
 result = native.solve_visible_only_winner_cpp(game, 1, 0.0)
 assert set(result) >= {"winner", "stats", "line"}
 frontier = native.solve_reveal_verified_frontier_cpp(game, 0, 0, 1, 0.0, 10)

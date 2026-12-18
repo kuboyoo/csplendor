@@ -2,7 +2,11 @@
 
 import pytest
 
-from csplendor import Action, ActionEncoderV2, ActionEncoderV3, ActionType, Game
+from csplendor import Action, ActionEncoderV3, ActionEncoderV5, ActionType, Game
+
+ENCODERS = [ActionEncoderV3, ActionEncoderV5]
+# Both encoders share the take sections: 10 combinations x 84 return patterns.
+TAKE_DIFF_RETURN_PATTERNS = 84
 
 
 def _action_signature(action):
@@ -19,36 +23,36 @@ def _action_signature(action):
 
 
 @pytest.mark.parametrize("pattern", range(84))
-def test_v2_v3_return_codec_ids_and_round_trips_are_stable(pattern):
+def test_v3_v5_return_codec_ids_and_round_trips_are_stable(pattern):
     game = Game(seed=42)
-    v2 = ActionEncoderV2.decode(pattern, game)
     v3 = ActionEncoderV3.decode(pattern, game)
+    v5 = ActionEncoderV5.decode(pattern, game)
 
-    assert _action_signature(v2) == _action_signature(v3)
-    assert ActionEncoderV2.encode(v2, game) == pattern
+    assert _action_signature(v3) == _action_signature(v5)
     assert ActionEncoderV3.encode(v3, game) == pattern
+    assert ActionEncoderV5.encode(v5, game) == pattern
 
 
 @pytest.mark.parametrize("combo", range(10))
-def test_v2_v3_take_different_combination_ids_are_stable(combo):
+def test_v3_v5_take_different_combination_ids_are_stable(combo):
     game = Game(seed=42)
-    action_id = combo * ActionEncoderV2.TAKE_DIFF_RETURN_PATTERNS
-    v2 = ActionEncoderV2.decode(action_id, game)
+    action_id = combo * TAKE_DIFF_RETURN_PATTERNS
     v3 = ActionEncoderV3.decode(action_id, game)
+    v5 = ActionEncoderV5.decode(action_id, game)
 
-    assert _action_signature(v2) == _action_signature(v3)
-    assert ActionEncoderV2.encode(v2, game) == action_id
+    assert _action_signature(v3) == _action_signature(v5)
     assert ActionEncoderV3.encode(v3, game) == action_id
+    assert ActionEncoderV5.encode(v5, game) == action_id
 
 
-def test_v2_purchase_slot_ids_change_while_v3_card_ids_do_not():
+@pytest.mark.parametrize("encoder", ENCODERS)
+def test_purchase_ids_do_not_depend_on_the_visible_slot(encoder):
     game = Game(seed=42)
     action = Action()
     action.type = ActionType.PURCHASE
     action.card_id = int(game.board.visible[0][0])
     action.from_reserved = False
-    before_v2 = ActionEncoderV2.encode(action, game)
-    before_v3 = ActionEncoderV3.encode(action, game)
+    before = encoder.encode(action, game)
 
     moved = game.clone_light()
     visible = moved.board.visible
@@ -66,11 +70,11 @@ def test_v2_purchase_slot_ids_change_while_v3_card_ids_do_not():
     )
     moved.board.visible = visible
 
-    assert ActionEncoderV2.encode(action, moved) != before_v2
-    assert ActionEncoderV3.encode(action, moved) == before_v3
+    assert encoder.encode(action, moved) == before
 
 
-def test_v2_reserved_slot_ids_change_while_v3_card_ids_do_not():
+@pytest.mark.parametrize("encoder", ENCODERS)
+def test_purchase_ids_do_not_depend_on_the_reserved_slot(encoder):
     game = Game(seed=42)
     card_id = int(game.board.visible[0][0])
     player = game.board.get_player(0)
@@ -81,13 +85,11 @@ def test_v2_reserved_slot_ids_change_while_v3_card_ids_do_not():
     action.type = ActionType.PURCHASE
     action.card_id = card_id
     action.from_reserved = True
-    before_v2 = ActionEncoderV2.encode(action, game)
-    before_v3 = ActionEncoderV3.encode(action, game)
+    before = encoder.encode(action, game)
 
     moved = game.clone_light()
     player = moved.board.get_player(0)
     player.reserved = [-1, card_id, -1]
     moved.board.set_player(0, player)
 
-    assert ActionEncoderV2.encode(action, moved) != before_v2
-    assert ActionEncoderV3.encode(action, moved) == before_v3
+    assert encoder.encode(action, moved) == before

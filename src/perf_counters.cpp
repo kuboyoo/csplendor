@@ -86,72 +86,11 @@ constexpr std::array<const char *, COUNTER_COUNT> COUNTER_NAMES = {{
     "solver_visible_refill_sort_candidates",
     "solver_defender_reserve_sort_candidates",
     "solver_card_equivalence_lookups",
-    "parallel_tree_lookups",
-    "parallel_access_epoch_updates",
-    "parallel_edge_lookups",
-    "parallel_edge_comparisons",
-    "parallel_reservation_occupancy_samples",
-    "parallel_reservation_occupancy_sum",
-    "parallel_reservation_occupancy_max",
-    "parallel_reservation_occupancy_0",
-    "parallel_reservation_occupancy_1",
-    "parallel_reservation_occupancy_2",
-    "parallel_reservation_occupancy_3",
-    "parallel_reservation_occupancy_4_plus",
-    "parallel_live_reservation_inserts",
-    "parallel_live_reservation_allocations",
-    "parallel_live_reservation_rehashes",
-    "parallel_ledger_atomic_increments",
-    "parallel_ledger_issuance_atomic_increments",
-    "parallel_ledger_selection_atomic_increments",
-    "parallel_ledger_evaluation_atomic_increments",
-    "parallel_ledger_completion_atomic_increments",
-    "parallel_ledger_reservation_atomic_increments",
-    "parallel_ledger_error_atomic_increments",
-    "parallel_node_lock_acquisitions",
-    "parallel_node_lock_wait_nanoseconds",
-    "parallel_node_lock_hold_nanoseconds",
-    "parallel_shard_lock_acquisitions",
-    "parallel_shard_lock_wait_nanoseconds",
-    "parallel_shard_lock_hold_nanoseconds",
-    "parallel_queue_wait_nanoseconds",
-    "parallel_queue_full_waits",
-    "parallel_queue_empty_waits",
-    "parallel_worker_idle_nanoseconds",
-    "parallel_coordinator_idle_nanoseconds",
-    "parallel_batch_count",
-    "parallel_batch_items",
-    "parallel_traversal_root_lock_acquisitions",
-    "parallel_traversal_root_lock_wait_nanoseconds",
-    "parallel_traversal_root_lock_hold_nanoseconds",
-    "parallel_traversal_root_reservation_samples",
-    "parallel_traversal_root_reservation_sum",
-    "parallel_traversal_root_reservation_max",
-    "parallel_traversal_root_reservation_four_plus",
-    "parallel_traversal_root_reservation_sixteen_plus",
-    "parallel_traversal_depth_one_lock_acquisitions",
-    "parallel_traversal_depth_one_lock_wait_nanoseconds",
-    "parallel_traversal_depth_one_lock_hold_nanoseconds",
-    "parallel_traversal_depth_one_reservation_samples",
-    "parallel_traversal_depth_one_reservation_sum",
-    "parallel_traversal_depth_one_reservation_max",
-    "parallel_traversal_depth_one_reservation_four_plus",
-    "parallel_traversal_depth_one_reservation_sixteen_plus",
-    "parallel_traversal_deep_lock_acquisitions",
-    "parallel_traversal_deep_lock_wait_nanoseconds",
-    "parallel_traversal_deep_lock_hold_nanoseconds",
-    "parallel_traversal_deep_reservation_samples",
-    "parallel_traversal_deep_reservation_sum",
-    "parallel_traversal_deep_reservation_max",
-    "parallel_traversal_deep_reservation_four_plus",
-    "parallel_traversal_deep_reservation_sixteen_plus",
 }};
 
 #ifdef CSPLENDOR_PERF_INSTRUMENTATION
 std::array<std::atomic<uint64_t>, COUNTER_COUNT> counters{};
 thread_local uint64_t *active_solver_tt_comparisons = nullptr;
-thread_local BlockingRole blocking_role = BlockingRole::None;
-thread_local int current_traversal_depth = -1;
 #endif
 
 } // namespace
@@ -171,14 +110,6 @@ void reset() noexcept {
 void add(Counter counter, uint64_t amount) noexcept {
   counters[static_cast<size_t>(counter)].fetch_add(amount,
                                                    std::memory_order_relaxed);
-  if (counter == Counter::ParallelQueueWaitNanoseconds) {
-    if (blocking_role == BlockingRole::Worker)
-      counters[static_cast<size_t>(Counter::ParallelWorkerIdleNanoseconds)]
-          .fetch_add(amount, std::memory_order_relaxed);
-    else if (blocking_role == BlockingRole::Coordinator)
-      counters[static_cast<size_t>(Counter::ParallelCoordinatorIdleNanoseconds)]
-          .fetch_add(amount, std::memory_order_relaxed);
-  }
 }
 
 void update_max(Counter counter, uint64_t candidate) noexcept {
@@ -216,63 +147,11 @@ void SolverTtProbeScope::finish() noexcept {
   active_ = false;
 }
 
-BlockingCallScope::BlockingCallScope(BlockingRole role) noexcept
-    : previous_(blocking_role) {
-  blocking_role = role;
-}
-
-BlockingCallScope::~BlockingCallScope() { blocking_role = previous_; }
-
-int traversal_depth() noexcept { return current_traversal_depth; }
-TraversalDepthScope::TraversalDepthScope(int depth) noexcept
-    : previous_(current_traversal_depth) { current_traversal_depth = depth; }
-TraversalDepthScope::~TraversalDepthScope() { current_traversal_depth = previous_; }
-static Counter traversal_counter(int depth, size_t offset) noexcept {
-  const auto base = depth == 0 ? Counter::ParallelTraversalRootLockAcquisitions
-                  : depth == 1 ? Counter::ParallelTraversalDepthOneLockAcquisitions
-                               : Counter::ParallelTraversalDeepLockAcquisitions;
-  return static_cast<Counter>(static_cast<size_t>(base) + offset);
-}
-void record_traversal_lock(int depth, bool acquired, uint64_t ns) noexcept {
-  if (depth < 0) return;
-  if (acquired) add(traversal_counter(depth, 0));
-  add(traversal_counter(depth, acquired ? 1 : 2), ns);
-}
-
 void note_solver_tt_key_comparison() noexcept {
   if (!active_solver_tt_comparisons)
     return;
   add(Counter::SolverTtKeyComparisons);
   ++*active_solver_tt_comparisons;
-}
-
-void record_reservation_occupancy(size_t occupancy) noexcept {
-  const int depth = traversal_depth();
-  if (depth >= 0) {
-    add(traversal_counter(depth, 3));
-    add(traversal_counter(depth, 4), occupancy);
-    update_max(traversal_counter(depth, 5), occupancy);
-    if (occupancy >= 4) add(traversal_counter(depth, 6));
-    if (occupancy >= 16) add(traversal_counter(depth, 7));
-  }
-  add(Counter::ParallelReservationOccupancySamples);
-  add(Counter::ParallelReservationOccupancySum, occupancy);
-  update_max(Counter::ParallelReservationOccupancyMax, occupancy);
-  const Counter bucket =
-      occupancy == 0   ? Counter::ParallelReservationOccupancy0
-      : occupancy == 1 ? Counter::ParallelReservationOccupancy1
-      : occupancy == 2 ? Counter::ParallelReservationOccupancy2
-      : occupancy == 3 ? Counter::ParallelReservationOccupancy3
-                       : Counter::ParallelReservationOccupancy4Plus;
-  add(bucket);
-}
-
-void record_live_reservation_insert(size_t buckets_before,
-                                    size_t buckets_after) noexcept {
-  add(Counter::ParallelLiveReservationInserts);
-  add(Counter::ParallelLiveReservationAllocations);
-  if (buckets_before != buckets_after)
-    add(Counter::ParallelLiveReservationRehashes);
 }
 
 Snapshot snapshot() noexcept {

@@ -2,7 +2,6 @@ import numpy as np
 import pytest
 
 import csplendor as cs
-from csplendor import _csplendor as core
 
 
 @pytest.mark.parametrize('observer', [-128, -2, -1, 0, 1, 2, 127])
@@ -18,7 +17,6 @@ def test_owning_numpy_matches_legacy_bits(observer):
         assert actual.flags.c_contiguous and actual.flags.owndata and actual.flags.writeable
         assert actual.base is None
         assert actual.tobytes() == expected.tobytes()
-        assert cs.StateFeaturizer().featurize(game, observer).tobytes() == expected.tobytes()
         assert game.apply_random_action(7919 + ply * 97, False)
 
 
@@ -50,20 +48,10 @@ def test_hidden_rows_and_invalid_input_do_not_change_retained_arrays():
     assert saved.tobytes() == original.tobytes()
 
 
-def test_retained_featurizer_array_survives_search_and_game_destruction():
+def test_retained_feature_array_survives_game_mutation_and_destruction():
     game = cs.Game(seed=42)
-    featurizer = cs.StateFeaturizer()
-    held = featurizer.featurize(game)
+    held = cs.StateEncoder.encode_numpy(game)
     expected = held.tobytes()
-    config = cs.MCTSConfig()
-    config.use_dirichlet_noise = False
-    config.use_determinization = False
-    mcts = cs.MCTS(config)
-    def inference(requests):
-        return [{'policy': np.ones(48, dtype=np.float32),
-                 'value': np.zeros(2, dtype=np.float32)} for _ in requests]
-    result = core.mcts_search(mcts, featurizer, cs.ActionEncoder(), game, 8, inference, 1.0)
-    assert len(result) == 48
     assert game.apply_random_action(42, False)
-    del game, mcts, featurizer
+    del game
     assert held.tobytes() == expected and held.flags.owndata

@@ -8,8 +8,6 @@
 #include <vector>
 
 class Game;
-class ActionEncoderCpp;
-class ActionEncoderV2;
 class ActionEncoderV3;
 class ActionEncoderV5;
 
@@ -261,8 +259,6 @@ public:
 
 private:
   friend class Game;
-  friend class ActionEncoderCpp;
-  friend class ActionEncoderV2;
   friend class ActionEncoderV3;
   friend class ActionEncoderV5;
 

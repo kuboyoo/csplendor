@@ -1,6 +1,4 @@
 #include "action.h"
-#include "action_encoder.h"
-#include "action_encoder_v2.h"
 #include "action_encoder_v3.h"
 #include "action_encoder_v5.h"
 #include "bindings.h"
@@ -169,106 +167,6 @@ void bind_encoding(py::module_ &m) {
           py::arg("pending_decision_features") = true,
           "Encode game snapshots data[offsets[i]:offsets[i+1]] from players[i] "
           "in the V3 search leaf layout; float32 (N, dim). Releases the GIL.");
-
-  // ActionEncoderCpp bindings (native C++ implementation)
-  py::class_<ActionEncoderCpp>(m, "ActionEncoderCpp")
-      .def_readonly_static("BASE_ACTION_COUNT",
-                           &ActionEncoderCpp::BASE_ACTION_COUNT)
-      .def_static("schema_version",
-                  []() { return ActionEncoderCpp::Schema::VERSION; })
-      .def_static("schema_fingerprint",
-                  []() { return ActionEncoderCpp::Schema::fingerprint(); })
-      .def_static(
-          "schema_sections",
-          []() { return action_schema_sections<ActionEncoderCpp::Schema>(); })
-      .def_static(
-          "encode",
-          [](const Action &action, const Game &game) {
-            return ActionEncoderCpp::encode(action, game);
-          },
-          py::arg("action"), py::arg("game"),
-          "Encode an action to an index [0, 47]")
-      .def_static(
-          "decode",
-          [](int index, const Game &game) {
-            return ActionEncoderCpp::decode(index, game);
-          },
-          py::arg("index"), py::arg("game"),
-          "Decode an index [0, 47] to an Action")
-      .def_static(
-          "get_action_mask",
-          [](const Game &game) {
-            auto mask = ActionEncoderCpp::get_action_mask(game);
-            return owning_array_copy(mask);
-          },
-          py::arg("game"), "Get a boolean mask of size 48 where 1 means legal")
-      .def_static(
-          "get_action_mask_with_scores",
-          [](const Game &game) {
-            auto [mask, scores] =
-                ActionEncoderCpp::get_action_mask_with_scores(game);
-            return py::make_tuple(owning_array_copy(mask),
-                                  owning_array_copy(scores));
-          },
-          py::arg("game"),
-          "Get action mask and heuristic scores (mask, scores)")
-      .def_static(
-          "get_heuristic_policy",
-          [](const Game &game) {
-            auto policy = ActionEncoderCpp::get_heuristic_policy(game);
-            return owning_array_copy(policy);
-          },
-          py::arg("game"), "Get normalized heuristic policy distribution");
-
-  // ActionEncoderV2 bindings (full 4869-action space with return + payment
-  // patterns)
-  py::class_<ActionEncoderV2>(m, "ActionEncoderV2")
-      .def_readonly_static("ACTION_SIZE", &ActionEncoderV2::ACTION_SIZE)
-      .def_readonly_static("OFFSET_PASS", &ActionEncoderV2::OFFSET_PASS)
-      .def_readonly_static("TAKE_DIFF_RETURN_PATTERNS",
-                           &ActionEncoderV2::TAKE_DIFF_RETURN_PATTERNS)
-      .def_readonly_static("TAKE_SAME_RETURN_PATTERNS",
-                           &ActionEncoderV2::TAKE_SAME_RETURN_PATTERNS)
-      .def_readonly_static("RESERVE_RETURN_PATTERNS",
-                           &ActionEncoderV2::RESERVE_RETURN_PATTERNS)
-      .def_readonly_static("PURCHASE_PAYMENT_PATTERNS",
-                           &ActionEncoderV2::PURCHASE_PAYMENT_PATTERNS)
-      .def_static("schema_version",
-                  []() { return ActionEncoderV2::Schema::VERSION; })
-      .def_static("schema_fingerprint",
-                  []() { return ActionEncoderV2::Schema::fingerprint(); })
-      .def_static(
-          "schema_sections",
-          []() { return action_schema_sections<ActionEncoderV2::Schema>(); })
-      .def_static(
-          "encode",
-          [](const Action &action, const Game &game) {
-            return ActionEncoderV2::encode(action, game);
-          },
-          py::arg("action"), py::arg("game"),
-          "Encode an action to action space index [0, 4868]")
-      .def_static(
-          "decode",
-          [](int index, const Game &game) {
-            return ActionEncoderV2::decode(index, game);
-          },
-          py::arg("index"), py::arg("game"),
-          "Decode an extended action index to Action template")
-      .def_static(
-          "decode_and_match",
-          [](int index, const Game &game) {
-            return ActionEncoderV2::decode_and_match(index, game);
-          },
-          py::arg("index"), py::arg("game"),
-          "Decode action and match to actual legal action with correct details")
-      .def_static(
-          "get_action_mask",
-          [](const Game &game) {
-            auto mask = ActionEncoderV2::get_action_mask(game);
-            return owning_array_copy(mask);
-          },
-          py::arg("game"),
-          "Get a boolean mask of size 4869 where 1 means legal");
 
   // ActionEncoderV3 bindings (3133-action space, card ID-based PURCHASE)
   py::class_<ActionEncoderV3>(m, "ActionEncoderV3")

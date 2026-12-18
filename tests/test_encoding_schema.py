@@ -75,20 +75,15 @@ def _legacy_featurize(game: cs.Game, observer: int) -> np.ndarray:
 
 def test_versioned_action_schema_descriptors_are_contiguous_and_frozen():
     expected = {
-        cs.ActionEncoderCpp: (
-            1,
-            48,
-            [10, 5, 12, 3, 12, 3, 3],
-        ),
-        cs.ActionEncoderV2: (
-            2,
-            4869,
-            [840, 140, 84, 21, 3024, 756, 3, 1],
-        ),
         cs.ActionEncoderV3: (
             3,
             3133,
             [840, 140, 84, 21, 2035, 12, 1],
+        ),
+        cs.ActionEncoderV5: (
+            5,
+            3049,
+            [840, 140, 12, 3, 2035, 12, 6, 1],
         ),
     }
     for encoder, (version, size, section_sizes) in expected.items():
@@ -100,10 +95,7 @@ def test_versioned_action_schema_descriptors_are_contiguous_and_frozen():
             assert section["offset"] == offset
             offset += section["size"]
         assert offset == size
-        public_size = getattr(encoder, "BASE_ACTION_COUNT", None)
-        if public_size is None:
-            public_size = encoder.ACTION_SIZE
-        assert public_size == size
+        assert encoder.ACTION_SIZE == size
         assert f"v{version};size={size}" in encoder.schema_fingerprint()
 
 
@@ -114,8 +106,6 @@ def test_state_schema_descriptor_owns_shape_sections_and_color_order():
     assert cs.StateEncoder.card_feature_size() == 8
     assert cs.StateEncoder.noble_feature_size() == 6
     assert cs.StateEncoder.player_feature_size() == 36
-    assert cs.StateFeaturizer.CARD_FEATURE_SIZE == 8
-    assert cs.StateFeaturizer.NOBLE_FEATURE_SIZE == 6
     assert cs.StateEncoder.gem_color_ids() == [0, 1, 2, 3, 4, 5]
     assert cs.StateEncoder.gem_color_names() == [
         "diamond",
@@ -139,15 +129,14 @@ def test_state_schema_descriptor_owns_shape_sections_and_color_order():
     ]
 
 
-def test_native_state_wrapper_matches_independent_legacy_reference():
-    featurizer = cs.StateFeaturizer()
+def test_native_state_encoder_matches_independent_reference():
     checked = 0
     for seed in range(8):
         game = cs.Game(seed)
         for ply in range(32):
             for observer in (-1, 0, 1):
                 np.testing.assert_array_equal(
-                    featurizer.featurize(game, observer),
+                    cs.StateEncoder.encode_numpy(game, observer),
                     _legacy_featurize(game, observer),
                 )
                 checked += 1
@@ -168,41 +157,5 @@ def test_native_state_wrapper_matches_independent_legacy_reference():
     player.reserved_is_hidden = [True, False, True]
     editor.board.set_player(1, player)
     np.testing.assert_array_equal(
-        featurizer.featurize(editor, 0), _legacy_featurize(editor, 0)
+        cs.StateEncoder.encode_numpy(editor, 0), _legacy_featurize(editor, 0)
     )
-
-
-def test_python_action_wrapper_preserves_invalid_fallbacks():
-    game = cs.Game(42)
-    encoder = cs.ActionEncoder()
-    offsets = {
-        section["name"]: section["offset"]
-        for section in cs.ActionEncoderCpp.schema_sections()
-    }
-
-    action = cs.Action()
-    action.type = cs.ActionType.TAKE_DIFFERENT
-    action.take = [1, 1, 1, 1, 0]
-    assert encoder.encode(action, game) == offsets["take_different"]
-
-    action = cs.Action()
-    action.type = cs.ActionType.TAKE_SAME
-    assert encoder.encode(action, game) == offsets["take_same"]
-
-    action.type = cs.ActionType.RESERVE_VISIBLE
-    assert encoder.encode(action, game) == offsets["reserve_visible"]
-
-    action.type = cs.ActionType.RESERVE_DECK
-    action.deck_level = -1
-    assert encoder.encode(action, game) == offsets["reserve_deck"] - 1
-
-    action.type = cs.ActionType.PURCHASE
-    action.from_reserved = False
-    assert encoder.encode(action, game) == offsets["purchase_visible"]
-    action.from_reserved = True
-    assert encoder.encode(action, game) == offsets["purchase_reserved"]
-
-    action.type = cs.ActionType.VISIT_NOBLE
-    assert encoder.encode(action, game) == offsets["visit_noble"]
-    assert encoder.decode(-1, game) is None
-    assert encoder.decode(48, game) is None

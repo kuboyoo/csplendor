@@ -81,39 +81,6 @@ def _board_signature(game):
     )
 
 
-def _parallel_config():
-    config = cs.MCTSConfig()
-    config.use_determinization = False
-    config.use_dirichlet_noise = False
-    config.forced_playouts = False
-    config.num_simulations = 4
-    return config
-
-
-def _parallel_options():
-    options = cs.ParallelSearchOptions()
-    options.num_threads = 2
-    options.batch_size = 2
-    options.max_inflight = 4
-    options.num_simulations = 4
-    options.master_seed = 123
-    options.search_nonce = 9
-    options.evaluator_version = 404
-    return options
-
-
-def _evaluate(requests):
-    results = []
-    for request in requests:
-        policy = np.asarray(request["valid_actions"], dtype=np.float32)
-        if policy.sum():
-            policy /= policy.sum()
-        results.append(
-            {"policy": policy, "value": np.zeros(2, dtype=np.float32)}
-        )
-    return results
-
-
 def test_reachable_no_action_state_exposes_one_canonical_pass():
     game = _forced_pass_game()
     actions = game.legal_actions
@@ -134,17 +101,12 @@ def test_reachable_no_action_state_exposes_one_canonical_pass():
     assert game.is_legal(unpacked)
 
 
-def test_forced_pass_keeps_48_policy_unchanged_and_uses_full_encoder_sentinels():
+def test_forced_pass_uses_full_encoder_sentinels():
     game = _forced_pass_game()
     action = game.legal_actions[0]
 
-    assert cs.ActionEncoderV2.OFFSET_PASS == cs.ActionEncoderV2.ACTION_SIZE - 1
-    assert cs.ActionEncoderV3.OFFSET_PASS == cs.ActionEncoderV3.ACTION_SIZE - 1
-    assert cs.ActionEncoder().encode(action, game) == -1
-    assert cs.ActionEncoderCpp.encode(action, game) == -1
-    assert not np.asarray(cs.ActionEncoderCpp.get_action_mask(game)).any()
-
-    for encoder in (cs.ActionEncoderV2, cs.ActionEncoderV3):
+    for encoder in (cs.ActionEncoderV3, cs.ActionEncoderV5):
+        assert encoder.OFFSET_PASS == encoder.ACTION_SIZE - 1
         assert encoder.encode(action, game) == encoder.ACTION_SIZE - 1
         active = np.flatnonzero(encoder.get_action_mask(game)).tolist()
         assert active == [encoder.ACTION_SIZE - 1]
@@ -234,57 +196,3 @@ def test_usi_pass_round_trip_and_position_replay():
         candidate.type == cs.ActionType.PURCHASE
         for candidate in replayed.legal_actions
     )
-
-
-def test_mcts_roots_require_caller_to_apply_forced_pass_before_searching():
-    game = _forced_pass_game()
-    config = _parallel_config()
-    mcts = cs.MCTS(config)
-    callback_calls = 0
-
-    def evaluator(requests):
-        nonlocal callback_calls
-        callback_calls += 1
-        return _evaluate(requests)
-
-    with pytest.raises(ValueError, match="apply it before searching"):
-        mcts.prepare_batch_simulations(game, 1, 1, 1, None)
-    with pytest.raises(ValueError, match="apply it before searching"):
-        cs.mcts_search_parallel_native(
-            mcts, game, _parallel_options(), evaluator, 1.0
-        )
-    assert callback_calls == 0
-    assert not mcts.is_parallel_search_active()
-
-    root_options = _parallel_options()
-    root_options.mode = cs.ParallelSearchMode.ROOT_PARALLEL
-    with pytest.raises(ValueError, match="apply it before searching"):
-        cs.mcts_search_root_parallel_native(
-            config, game, 4, 2, root_options, evaluator, 1.0
-        )
-    assert callback_calls == 0
-
-    assert game.apply_forced_pass(False)
-    result = cs.mcts_search_parallel_native(
-        mcts, game, _parallel_options(), evaluator, 1.0
-    )
-    assert result.stop_reason == cs.ParallelSearchStopReason.COMPLETED
-    assert result.ledger.completed == 4
-
-
-def test_rejected_forced_pass_root_does_not_consume_automatic_replay_nonce():
-    game = _forced_pass_game()
-    mcts = cs.MCTS(_parallel_config())
-    mcts.reset_replay_sequence(77, 51)
-    options = _parallel_options()
-    options.master_seed = None
-    options.search_nonce = (1 << 64) - 1
-
-    with pytest.raises(ValueError, match="apply it before searching"):
-        cs.mcts_search_parallel_native(mcts, game, options, _evaluate, 1.0)
-    assert not mcts.is_parallel_search_active()
-
-    assert game.apply_forced_pass(False)
-    result = cs.mcts_search_parallel_native(mcts, game, options, _evaluate, 1.0)
-    assert result.resolved_seed == 77
-    assert result.search_nonce == 51

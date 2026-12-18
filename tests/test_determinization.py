@@ -1,3 +1,5 @@
+import numpy as np
+
 import csplendor as cs
 
 
@@ -48,3 +50,46 @@ def test_visible_reserved_card_is_not_randomized():
         clone = game.clone()
         clone.board.randomize_hidden_information(0, seed=seed)
         assert int(clone.board.get_player(1).reserved[0]) == visible_card_id
+
+
+def _first_card_id(level: int) -> int:
+    return next(card_id for card_id in range(90) if cs.get_card(card_id).level == level)
+
+
+def _set_hidden_reserve(game: cs.Game, player_index: int, card_id: int) -> None:
+    player = game.board.get_player(player_index)
+    player.reserved = [card_id, -1, -1]
+    player.reserved_is_hidden = [True, False, False]
+    game.board.set_player(player_index, player)
+
+
+def test_hidden_tier_is_part_of_observable_hash() -> None:
+    game = cs.Game(seed=42)
+    _set_hidden_reserve(game, 0, _first_card_id(1))
+    level_one_hash = int(game.board.observable_hash(1))
+    level_one_features = np.asarray(
+        cs.StateEncoder.encode_canonical(game, 0, 1), dtype=np.float32
+    )
+
+    _set_hidden_reserve(game, 0, _first_card_id(2))
+    level_two_hash = int(game.board.observable_hash(1))
+    level_two_features = np.asarray(
+        cs.StateEncoder.encode_canonical(game, 0, 1), dtype=np.float32
+    )
+
+    assert level_one_hash != level_two_hash
+    assert not np.array_equal(level_one_features, level_two_features)
+
+
+def test_hidden_card_identity_within_a_tier_is_not_observable() -> None:
+    game = cs.Game(seed=42)
+    _set_hidden_reserve(game, 0, 40)
+    first_hash = int(game.board.observable_hash(1))
+    first_features = np.asarray(cs.StateEncoder.encode_canonical(game, 0, 1))
+
+    _set_hidden_reserve(game, 0, 41)
+    second_hash = int(game.board.observable_hash(1))
+    second_features = np.asarray(cs.StateEncoder.encode_canonical(game, 0, 1))
+
+    assert first_hash == second_hash
+    np.testing.assert_array_equal(first_features, second_features)

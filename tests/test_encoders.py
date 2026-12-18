@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from csplendor import ActionEncoderV2, ActionEncoderV3, Game, get_all_cards
+from csplendor import ActionEncoderV3, ActionEncoderV5, Game, get_all_cards
 
 
 def _signature(action):
@@ -24,20 +24,17 @@ def _set_player_gems(game, gems):
 
 
 def test_action_encoder_sizes_match_current_cpp_implementation():
-    assert ActionEncoderV2.ACTION_SIZE == 4869
-    assert ActionEncoderV2.TAKE_DIFF_RETURN_PATTERNS == 84
-    assert ActionEncoderV2.TAKE_SAME_RETURN_PATTERNS == 28
-    assert ActionEncoderV2.RESERVE_RETURN_PATTERNS == 7
-    assert ActionEncoderV2.PURCHASE_PAYMENT_PATTERNS == 252
-
     assert ActionEncoderV3.ACTION_SIZE == 3133
     assert ActionEncoderV3.TOTAL_PURCHASE == 2035
     assert ActionEncoderV3.OFFSET_PURCHASE == 1085
     assert ActionEncoderV3.OFFSET_VISIT_NOBLE == 3120
     assert ActionEncoderV3.OFFSET_PASS == 3132
 
+    assert ActionEncoderV5.ACTION_SIZE == 3049
+    assert ActionEncoderV5.OFFSET_PASS == 3048
 
-@pytest.mark.parametrize("encoder", [ActionEncoderV2, ActionEncoderV3])
+
+@pytest.mark.parametrize("encoder", [ActionEncoderV3, ActionEncoderV5])
 @pytest.mark.parametrize(
     "gems",
     [

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import gc
 import random
-import threading
 
 import numpy as np
 import pytest
@@ -202,8 +201,7 @@ def test_fixed_seed_playouts_preserve_all_apply_paths_hashes_and_full_undo():
     assert checked_plies > 4_000
 
 
-def test_python_and_cpp_state_encoders_match_across_observers_and_canonical_swap():
-    featurizer = cs.StateFeaturizer()
+def test_state_encoder_list_and_numpy_match_across_observers_and_canonical_swap():
     checked = 0
 
     for seed in range(16):
@@ -211,13 +209,13 @@ def test_python_and_cpp_state_encoders_match_across_observers_and_canonical_swap
         game = cs.Game(seed=seed)
         for _ in range(40):
             for observer in (-1, 0, 1):
-                python_features = featurizer.featurize(game, observer)
+                numpy_features = cs.StateEncoder.encode_numpy(game, observer)
                 native_features = np.asarray(
                     cs.StateEncoder.encode(game, observer), dtype=np.float32
                 )
                 assert native_features.shape == (196,)
                 assert np.isfinite(native_features).all()
-                np.testing.assert_array_equal(python_features, native_features)
+                np.testing.assert_array_equal(numpy_features, native_features)
 
                 canonical_zero = np.asarray(
                     cs.StateEncoder.encode_canonical(game, 0, observer),
@@ -241,28 +239,21 @@ def test_python_and_cpp_state_encoders_match_across_observers_and_canonical_swap
     assert checked > 1_000
 
 
-def test_legacy_python_and_cpp_action_encoders_match_reachable_seed_corpus():
-    python_encoder = cs.ActionEncoder()
+def test_v5_action_encoder_round_trips_reachable_seed_corpus():
     checked_states = 0
 
     for seed in range(16):
         rng = random.Random(0xAC71_0000 + seed)
         game = cs.Game(seed=seed)
         for _ in range(48):
-            python_mask = python_encoder.get_action_mask(game)
-            native_mask = np.asarray(
-                cs.ActionEncoderCpp.get_action_mask(game), dtype=bool
-            )
-            np.testing.assert_array_equal(python_mask, native_mask)
+            mask = np.asarray(cs.ActionEncoderV5.get_action_mask(game), dtype=bool)
+            legal_ids = cs.ActionEncoderV5.legal_action_ids(game).tolist()
+            assert sorted(legal_ids) == np.flatnonzero(mask).tolist()
 
-            for action_id in np.flatnonzero(native_mask):
-                action_id = int(action_id)
-                python_action = python_encoder.decode(action_id, game)
-                native_action = cs.ActionEncoderCpp.decode(action_id, game)
-                assert python_action is not None
-                assert int(python_action.pack()) == int(native_action.pack())
-                assert game.is_legal(native_action)
-                assert cs.ActionEncoderCpp.encode(native_action, game) == action_id
+            for action_id in legal_ids:
+                action = cs.ActionEncoderV5.decode_and_match(action_id, game)
+                assert game.is_legal(action)
+                assert cs.ActionEncoderV5.encode(action, game) == action_id
             checked_states += 1
 
             if game.is_game_over() or not _advance(game, rng):
@@ -391,273 +382,13 @@ def test_invalid_board_player_index_is_atomic():
         assert _game_payload(game) == before
 
 
-def _parallel_config(simulations=12):
-    config = cs.MCTSConfig()
-    config.use_determinization = False
-    config.use_dirichlet_noise = False
-    config.forced_playouts = False
-    config.num_simulations = simulations
-    return config
-
-
-def _parallel_options(simulations=12):
-    options = cs.ParallelSearchOptions()
-    options.num_threads = 4
-    options.batch_size = 3
-    options.batch_wait_us = 25
-    options.max_inflight = 8
-    options.num_simulations = simulations
-    options.master_seed = 0xC5EED
-    options.search_nonce = 17
-    options.evaluator_version = 303
-    return options
-
-
-def _valid_parallel_results(requests):
-    results = []
-    for request in requests:
-        mask = np.asarray(request["valid_actions"], dtype=np.float32)
-        if mask.sum():
-            mask /= mask.sum()
-        results.append(
-            {
-                "policy": mask,
-                "value": np.array([0.25, -0.25], dtype=np.float32),
-            }
-        )
-    return results
-
-
-@pytest.mark.parametrize(
-    "malformation",
-    ["count", "missing", "short_policy", "negative_policy", "nan_value"],
-)
-def test_parallel_callback_validation_failure_drains_and_mcts_is_reusable(
-    malformation,
-):
-    mcts = cs.MCTS(_parallel_config())
-    options = _parallel_options()
-    callback_count = 0
-
-    def malformed_after_bootstrap(requests):
-        nonlocal callback_count
-        callback_count += 1
-        if callback_count == 1:
-            return _valid_parallel_results(requests)
-        if malformation == "count":
-            return []
-        if malformation == "missing":
-            return [{"policy": np.ones(48, dtype=np.float32)} for _ in requests]
-        if malformation == "short_policy":
-            return [
-                {
-                    "policy": np.ones(47, dtype=np.float32),
-                    "value": np.zeros(2, dtype=np.float32),
-                }
-                for _ in requests
-            ]
-        if malformation == "negative_policy":
-            return [
-                {
-                    "policy": -np.ones(48, dtype=np.float32),
-                    "value": np.zeros(2, dtype=np.float32),
-                }
-                for _ in requests
-            ]
-        return [
-            {
-                "policy": np.ones(48, dtype=np.float32),
-                "value": np.array([np.nan, 0.0], dtype=np.float32),
-            }
-            for _ in requests
-        ]
-
-    with pytest.raises(ValueError):
-        cs.mcts_search_parallel_native(
-            mcts,
-            cs.Game(seed=42),
-            options,
-            malformed_after_bootstrap,
-            1.0,
-        )
-    assert callback_count >= 2
-    assert not mcts.is_parallel_search_active()
-
-    recovered = cs.mcts_search_parallel_native(
-        mcts,
-        cs.Game(seed=42),
-        _parallel_options(),
-        _valid_parallel_results,
-        1.0,
-    )
-    assert recovered.stop_reason == cs.ParallelSearchStopReason.COMPLETED
-    assert recovered.ledger.completed == 12
-    assert recovered.ledger.virtual_loss_balanced
-
-
-def test_precancelled_token_is_owned_by_options_skips_callbacks_and_recovers():
-    mcts = cs.MCTS(_parallel_config(simulations=8))
-    options = _parallel_options(simulations=8)
-    token = cs.ParallelCancellationToken()
-    token.request_cancel()
-    options.cancellation_token = token
-    del token
-    gc.collect()
-    assert options.cancellation_token.is_cancelled
-
-    callback_calls = 0
-
-    def should_not_run(requests):
-        nonlocal callback_calls
-        callback_calls += 1
-        return _valid_parallel_results(requests)
-
-    result = cs.mcts_search_parallel_native(
-        mcts, cs.Game(seed=42), options, should_not_run, 1.0
-    )
-    assert callback_calls == 0
-    assert result.stop_reason == cs.ParallelSearchStopReason.CANCELLED
-    assert result.partial
-    assert result.ledger.issued == result.ledger.cancelled == 0
-    assert not mcts.is_parallel_search_active()
-
-    recovered = cs.mcts_search_parallel_native(
-        mcts,
-        cs.Game(seed=42),
-        _parallel_options(simulations=8),
-        _valid_parallel_results,
-        1.0,
-    )
-    assert recovered.ledger.completed == 8
-
-
-def test_parallel_options_are_snapshotted_before_the_gil_is_released():
-    mcts = cs.MCTS(_parallel_config(simulations=17))
-    options = _parallel_options(simulations=17)
-    entered = threading.Event()
-    release = threading.Event()
-    outcome = {}
-
-    def blocked_bootstrap(requests):
-        if not entered.is_set():
-            with pytest.raises(RuntimeError, match="active search"):
-                mcts.reset_replay_sequence(1, 1)
-            entered.set()
-            assert release.wait(timeout=5)
-        return _valid_parallel_results(requests)
-
-    def run_search():
-        try:
-            outcome["result"] = cs.mcts_search_parallel_native(
-                mcts, cs.Game(seed=42), options, blocked_bootstrap, 1.0
-            )
-        except BaseException as error:
-            outcome["error"] = error
-
-    thread = threading.Thread(target=run_search)
-    thread.start()
-    assert entered.wait(timeout=5)
-    cancelled = cs.ParallelCancellationToken()
-    cancelled.request_cancel()
-    options.num_simulations = 1
-    options.master_seed = 999
-    options.evaluator_version = 999
-    options.cancellation_token = cancelled
-    release.set()
-    thread.join(timeout=8)
-
-    assert not thread.is_alive()
-    assert "error" not in outcome
-    result = outcome["result"]
-    assert result.stop_reason == cs.ParallelSearchStopReason.COMPLETED
-    assert result.resolved_seed == 0xC5EED
-    assert result.ledger.issued == result.ledger.completed == 17
-    assert sum(result.visits) == 17
-
-
-def test_invalid_parallel_preflight_does_not_call_back_or_consume_replay_nonce():
-    mcts = cs.MCTS(_parallel_config(simulations=4))
-    mcts.reset_replay_sequence(123, 41)
-    invalid = _parallel_options(simulations=4)
-    invalid.master_seed = None
-    invalid.num_threads = 0
-    calls = 0
-
-    def evaluator(requests):
-        nonlocal calls
-        calls += 1
-        return _valid_parallel_results(requests)
-
-    with pytest.raises(ValueError, match="thread and batch"):
-        cs.mcts_search_parallel_native(
-            mcts, cs.Game(seed=42), invalid, evaluator, 1.0
-        )
-    assert calls == 0
-    assert not mcts.is_parallel_search_active()
-    assert mcts.tree_size() == 0
-
-    valid = _parallel_options(simulations=4)
-    valid.master_seed = None
-    valid.search_nonce = (1 << 64) - 1
-    result = cs.mcts_search_parallel_native(
-        mcts, cs.Game(seed=42), valid, evaluator, 1.0
-    )
-    assert result.resolved_seed == 123
-    assert result.search_nonce == 41
-
-
-def test_precancelled_root_parallel_skips_all_python_callbacks():
-    config = _parallel_config(simulations=20)
-    options = _parallel_options(simulations=20)
-    options.mode = cs.ParallelSearchMode.ROOT_PARALLEL
-    token = cs.ParallelCancellationToken()
-    token.request_cancel()
-    options.cancellation_token = token
-    calls = 0
-
-    def should_not_run(requests):
-        nonlocal calls
-        calls += 1
-        return _valid_parallel_results(requests)
-
-    result = cs.mcts_search_root_parallel_native(
-        config,
-        cs.Game(seed=42),
-        20,
-        4,
-        options,
-        should_not_run,
-        1.0,
-    )
-    assert calls == 0
-    assert result.merged.stop_reason == cs.ParallelSearchStopReason.CANCELLED
-    assert result.merged.partial
-    assert result.merged.ledger.issued == 0
-
-
-def test_parallel_result_and_static_catalog_values_outlive_and_isolate_sources():
-    mcts = cs.MCTS(_parallel_config(simulations=4))
-    root = cs.Game(seed=42)
-    options = _parallel_options(simulations=4)
-    result = cs.mcts_search_parallel_native(
-        mcts, root, options, _valid_parallel_results, 1.0
-    )
-    expected_visits = tuple(result.visits)
-    detached = result.visits
-    detached[0] += 999
-    assert tuple(result.visits) == expected_visits
-
+def test_static_catalog_values_are_isolated_copies():
     card = cs.get_card(0)
     noble = cs.get_noble(0)
     card.id = 89
     noble.id = 11
     assert int(cs.get_card(0).id) == 0
     assert int(cs.get_noble(0).id) == 0
-
-    del mcts, root, options
-    gc.collect()
-    assert tuple(result.visits) == expected_visits
-    assert result.ledger.completed == 4
 
 
 def test_member_references_and_value_snapshots_have_safe_python_lifetimes():
@@ -670,42 +401,27 @@ def test_member_references_and_value_snapshots_have_safe_python_lifetimes():
     gc.collect()
 
     # Game.board uses reference-internal lifetime ownership, while legal
-    # actions and MCTS nodes are detached value snapshots.
+    # actions are detached value snapshots.
     assert int(board.hash()) == board_hash
     assert int(action.pack()) == action_code
     board.turn = 9
     assert int(board.turn) == 9
 
-    mcts = cs.MCTS(_parallel_config())
-    valid = np.zeros(48, dtype=np.uint8)
-    valid[3] = 1
-    policy = np.zeros(48, dtype=np.float32)
-    policy[3] = 1.0
-    mcts.expand_node(123, policy, [0.5, -0.5], valid)
-    node = mcts.get_node(123)
-    node_prior = node.prior
-    node_prior[3] = 0.0
-    del mcts
-    gc.collect()
-    assert node.is_expanded
-    assert node.prior[3] == pytest.approx(1.0)
-
 
 def test_encoder_numpy_results_own_their_memory_and_are_isolated():
     game = cs.Game(seed=42)
-    mask = cs.ActionEncoderCpp.get_action_mask(game)
-    scored_mask, scores = cs.ActionEncoderCpp.get_action_mask_with_scores(game)
-    policy = cs.ActionEncoderCpp.get_heuristic_policy(game)
-    mask_v2 = cs.ActionEncoderV2.get_action_mask(game)
+    mask = cs.ActionEncoderV5.get_action_mask(game)
+    ids = cs.ActionEncoderV5.legal_action_ids(game)
     mask_v3 = cs.ActionEncoderV3.get_action_mask(game)
-    arrays = [mask, scored_mask, scores, policy, mask_v2, mask_v3]
+    ids_v3 = cs.ActionEncoderV3.legal_action_ids(game)
+    arrays = [mask, ids, mask_v3, ids_v3]
     snapshots = [array.copy() for array in arrays]
 
     assert all(array.flags.owndata for array in arrays)
     for seed in range(64):
         probe = cs.Game(seed=seed)
-        cs.ActionEncoderCpp.get_action_mask_with_scores(probe)
-        cs.ActionEncoderV2.get_action_mask(probe)
+        cs.ActionEncoderV5.get_action_mask(probe)
+        cs.ActionEncoderV5.legal_action_ids(probe)
         cs.ActionEncoderV3.get_action_mask(probe)
     del game
     gc.collect()
@@ -714,5 +430,5 @@ def test_encoder_numpy_results_own_their_memory_and_are_isolated():
         np.testing.assert_array_equal(array, expected)
 
     mask[:] = 0
-    fresh = cs.ActionEncoderCpp.get_action_mask(cs.Game(seed=42))
+    fresh = cs.ActionEncoderV5.get_action_mask(cs.Game(seed=42))
     np.testing.assert_array_equal(fresh, snapshots[0])

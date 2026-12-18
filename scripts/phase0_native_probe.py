@@ -18,13 +18,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
 COPY_PROBE = r'''
 #include "game.h"
-#include "mcts.h"
 #include <atomic>
 #include <cstdlib>
 #include <iostream>
@@ -54,8 +52,7 @@ int main() {
             << ",\"MoveList\":" << sizeof(MoveList)
             << ",\"PlayerState\":" << sizeof(PlayerState)
             << ",\"Board\":" << sizeof(Board)
-            << ",\"Game\":" << sizeof(Game)
-            << ",\"MCTSNode\":" << sizeof(MCTSNode) << "},\"copies\":{";
+            << ",\"Game\":" << sizeof(Game) << "},\"copies\":{";
   for (int plies : {0, 50, 200}) {
     Game game = with_history(plies);
     allocations.store(0, std::memory_order_relaxed);

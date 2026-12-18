@@ -89,11 +89,10 @@ def main():
     seconds = median_seconds(
         lambda: [cs.ActionEncoderV5.get_action_mask(game) for _ in range(calls)])
     print(f"ActionEncoderV5.get_action_mask: {seconds / calls * 1e6:.2f} us")
-    featurizer = cs.StateFeaturizer()
     seconds = median_seconds(
-        lambda: [featurizer.featurize(game, observer=observer)
+        lambda: [cs.StateEncoder.encode_numpy(game, observer=observer)
                  for _ in range(calls)])
-    print(f"StateFeaturizer.featurize: {seconds / calls * 1e6:.2f} us")
+    print(f"StateEncoder.encode_numpy: {seconds / calls * 1e6:.2f} us")
     snapshot = game.serialize_snapshot()
     seconds = median_seconds(
         lambda: [cs.Game.deserialize_snapshot(snapshot) for _ in range(calls)])

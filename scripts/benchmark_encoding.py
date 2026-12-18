@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark Python/native encoder and state-feature compatibility wrappers."""
+"""Benchmark the native V5 action encoder and the state-feature encoder."""
 
 from __future__ import annotations
 
@@ -13,13 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from csplendor import (
-    ActionEncoder,
-    ActionEncoderCpp,
-    Game,
-    StateEncoder,
-    StateFeaturizer,
-)
+from csplendor import ActionEncoderV5, Game, StateEncoder
 
 SCHEMA_VERSION = 1
 
@@ -53,17 +47,14 @@ def _rate(function, iterations: int) -> float:
 
 def collect(samples: int, iterations: int):
     game = _midgame()
-    python_action = ActionEncoder()
-    python_state = StateFeaturizer()
-    native_mask = np.asarray(ActionEncoderCpp.get_action_mask(game), dtype=bool)
-    action_id = int(np.flatnonzero(native_mask)[0])
+    mask = np.asarray(ActionEncoderV5.get_action_mask(game), dtype=bool)
+    action_id = int(np.flatnonzero(mask)[0])
     workloads = {
-        "python_state_features_per_sec": lambda: python_state.featurize(game, 0),
-        "native_state_features_per_sec": lambda: StateEncoder.encode(game, 0),
-        "python_action_mask_per_sec": lambda: python_action.get_action_mask(game),
-        "native_action_mask_per_sec": lambda: ActionEncoderCpp.get_action_mask(game),
-        "python_action_decode_per_sec": lambda: python_action.decode(action_id, game),
-        "native_action_decode_per_sec": lambda: ActionEncoderCpp.decode(action_id, game),
+        "state_features_list_per_sec": lambda: StateEncoder.encode(game, 0),
+        "state_features_numpy_per_sec": lambda: StateEncoder.encode_numpy(game, 0),
+        "v5_action_mask_per_sec": lambda: ActionEncoderV5.get_action_mask(game),
+        "v5_legal_action_ids_per_sec": lambda: ActionEncoderV5.legal_action_ids(game),
+        "v5_action_decode_per_sec": lambda: ActionEncoderV5.decode(action_id, game),
     }
     for _ in range(500):
         for workload in workloads.values():

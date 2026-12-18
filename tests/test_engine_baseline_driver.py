@@ -7,16 +7,11 @@ import pytest
 from scripts import run_phase0_baseline as baseline
 
 
-def test_phase0_cases_are_complete_unique_and_safe_at_tree_capacity(tmp_path):
+def test_phase0_cases_are_complete_and_unique(tmp_path):
     assert baseline.DEFAULT_PHASE0_PAIRS == 22
     names = [case.workload for case in baseline.CASES]
-    assert len(names) == 23
+    assert len(names) == 18
     assert len(set(names)) == len(names)
-    scheduler = next(
-        case for case in baseline.CASES if case.workload == "parallel_scheduler"
-    )
-    assert scheduler.iterations == 4096
-    assert scheduler.extra[scheduler.extra.index("--threads") + 1] == "1"
 
     command = baseline.case_command(tmp_path / "bench", baseline.CASES[0])
     assert command[1:5] == [

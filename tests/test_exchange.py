@@ -3,7 +3,7 @@ from itertools import product
 
 import pytest
 
-from csplendor import ActionEncoderV2, ActionEncoderV3, ActionType, Game
+from csplendor import ActionEncoderV3, ActionEncoderV5, ActionType, Game
 
 # Actions whose token return is part of the action itself. A deck
 # reservation never carries a return: the player returns afterwards with
@@ -299,7 +299,7 @@ def test_token_noop_classification_does_not_match_real_exchanges():
     )
 
 
-@pytest.mark.parametrize("encoder", [ActionEncoderV2, ActionEncoderV3])
+@pytest.mark.parametrize("encoder", [ActionEncoderV3, ActionEncoderV5])
 @pytest.mark.parametrize(
     "gems",
     [
@@ -324,7 +324,7 @@ def test_full_action_encoders_cover_exchange_states_without_collisions(encoder, 
         assert _action_signature(decoded) == signature
 
 
-def test_take_different_return_three_is_encoded_by_current_v2():
+def test_take_different_return_three_is_encoded_by_v5():
     game = setup_game_with_gems([2, 2, 2, 2, 2, 0])
     return_three = [
         action for action in game.legal_actions
@@ -332,6 +332,6 @@ def test_take_different_return_three_is_encoded_by_current_v2():
     ]
 
     assert return_three
-    ids = {ActionEncoderV2.encode(action, game) for action in return_three}
+    ids = {ActionEncoderV5.encode(action, game) for action in return_three}
     assert len(ids) == len(return_three)
-    assert all(0 <= action_id < ActionEncoderV2.ACTION_SIZE for action_id in ids)
+    assert all(0 <= action_id < ActionEncoderV5.ACTION_SIZE for action_id in ids)

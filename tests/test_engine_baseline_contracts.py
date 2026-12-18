@@ -1,21 +1,17 @@
-"""Public, rule, packed-state, hash, and MCTS baseline contracts.
+"""Public, rule, packed-state, and hash baseline contracts.
 
 These tests deliberately describe the current public behaviour, including the
 full-information board hash contract used for game-position identity.
 """
 
 import numpy as np
-import pytest
 
 import csplendor
 from csplendor import (
-    MCTS,
     Action,
-    ActionEncoderCpp,
-    ActionEncoderV2,
     ActionEncoderV3,
+    ActionEncoderV5,
     Game,
-    MCTSConfig,
     PlayerState,
     StateEncoder,
 )
@@ -24,13 +20,7 @@ from tests.support import reachable_state_corpus
 EXPECTED_PUBLIC_EXPORTS = {
     "GemType", "GameEndReason", "ActionType", "Card", "Noble", "Action", "PlayerState",
     "Board", "Game", "get_card", "get_noble", "get_all_cards",
-    "get_all_nobles", "StateFeaturizer", "ActionEncoder", "ActionEncoderCpp",
-    "ActionEncoderV2", "ActionEncoderV3", "ActionEncoderV5", "StateEncoder", "MCTSConfig",
-    "MCTSNode", "MCTS", "LeafRequest", "InferenceResult",
-    "ParallelTreeBackend", "ParallelSearchMode", "ParallelSearchStopReason",
-    "ParallelCancellationToken", "ParallelSearchOptions",
-    "ParallelSearchLedger", "ParallelSearchResult", "RootParallelSearchResult",
-    "mcts_search_parallel_native", "mcts_search_root_parallel_native",
+    "get_all_nobles", "ActionEncoderV3", "ActionEncoderV5", "StateEncoder",
     "V3SearchConfig", "V3SearchSession", "v3_semantic_group_id", "v5_semantic_group_id",
     "MateOrderHints",
     "near_mate_probability_cpp",
@@ -78,10 +68,10 @@ def test_public_python_surface_and_encoder_result_ownership_contract():
     assert isinstance(features, list)
     assert len(features) == 196
 
-    for encoder in (ActionEncoderCpp, ActionEncoderV2, ActionEncoderV3):
+    for encoder in (ActionEncoderV3, ActionEncoderV5):
         first = encoder.get_action_mask(game)
         snapshot = np.array(first, copy=True)
-        assert first.shape == (encoder.BASE_ACTION_COUNT if encoder is ActionEncoderCpp else encoder.ACTION_SIZE,)
+        assert first.shape == (encoder.ACTION_SIZE,)
         assert first.dtype == np.uint8
         # A later binding return must not overwrite a previously returned mask.
         encoder.get_action_mask(Game(seed=0))
@@ -243,86 +233,3 @@ def test_observable_repetition_hash_ignores_only_the_turn_counter():
     game.board.set_player(0, player)
 
     assert game.board.observable_repetition_hash(observer) != repetition_before
-
-
-def test_mcts_defaults_to_public_information_determinization():
-    assert MCTSConfig().use_determinization is True
-
-
-def test_mcts_expand_select_backprop_and_virtual_loss_contract():
-    config = MCTSConfig()
-    config.use_dirichlet_noise = False
-    config.fpu = 0.0
-    mcts = MCTS(config)
-    state_hash = 0xA11CE
-    policy = [0.0] * 48
-    policy[3], policy[7] = 0.25, 0.75
-    valid = [0] * 48
-    valid[3] = valid[7] = 1
-    mcts.expand_node(state_hash, policy, [0.2, -0.2], valid)
-
-    node = mcts.get_node(state_hash)
-    assert node.is_expanded and not node.is_terminal
-    assert node.valid_actions[3] == node.valid_actions[7] == 1
-    assert mcts.select_action_with_virtual_loss(state_hash, False, None, 0) == 7
-
-    mcts.update_stats(state_hash, 7, 0.5)
-    node = mcts.get_node(state_hash)
-    assert node.total_visits == 1
-    assert node.N[7] == 1
-    assert node.Q[7] == pytest.approx(0.5)
-
-    mcts.add_virtual_loss(state_hash, 7)
-    assert mcts.get_node(state_hash).virtual_loss[7] == 1
-    mcts.clear_virtual_losses()
-    assert mcts.get_node(state_hash).virtual_loss[7] == 0
-
-
-def test_mcts_python_callback_receives_an_isolated_history_copy():
-    # mcts_search is intentionally an internal binding today.  This test fixes
-    # the observable callback contract without promoting it to csplendor.__all__.
-    import csplendor._csplendor as core
-
-    class RecordingFeaturizer:
-        def __init__(self):
-            self.received = []
-
-        def featurize(self, callback_game):
-            self.received.append(callback_game)
-            # The root has one retained action.  A successful undo proves the
-            # callback copy includes history; it must not affect the root.
-            assert callback_game.undo() is True
-            return np.zeros(196, dtype=np.float32)
-
-    class PythonEncoder:
-        def __init__(self):
-            self.encoder = csplendor.ActionEncoder()
-
-        def encode(self, action, game):
-            return self.encoder.encode(action, game)
-
-        def decode(self, index, game):
-            return self.encoder.decode(index, game)
-
-        def get_action_mask(self, game):
-            return self.encoder.get_action_mask(game)
-
-    root = Game(seed=42)
-    assert root.apply(root.legal_actions[0], True)
-    root_hash = root.board_hash()
-    config = MCTSConfig()
-    config.use_dirichlet_noise = False
-    config.use_determinization = False
-    mcts = MCTS(config)
-    featurizer = RecordingFeaturizer()
-
-    def inference(requests):
-        return [
-            {"policy": np.ones(48, dtype=np.float32), "value": np.array([0.1, -0.1], dtype=np.float32)}
-            for _ in requests
-        ]
-
-    probs = core.mcts_search(mcts, featurizer, PythonEncoder(), root, 1, inference, 1.0)
-    assert len(probs) == 48
-    assert len(featurizer.received) == 1
-    assert root.board_hash() == root_hash

@@ -7,12 +7,10 @@ import pytest
 
 from csplendor import (
     Action,
-    ActionEncoderCpp,
-    ActionEncoderV2,
     ActionEncoderV3,
+    ActionEncoderV5,
     ActionType,
     Game,
-    get_card,
     get_noble,
 )
 from tests.support import (
@@ -139,7 +137,6 @@ def test_return_expansion_order_is_golden(gems, expected_count, expected_digest)
         "expected_digest",
         "expected_base_count",
         "expected_base_digest",
-        "expected_v2_mask_digest",
         "expected_v3_mask_digest",
     ),
     [
@@ -149,7 +146,6 @@ def test_return_expansion_order_is_golden(gems, expected_count, expected_digest)
             "edc3e9e2503880180adbbaa4030c85b7cd1b9f0a486f35e5441c09ecc9c581be",
             37,
             "a50cb74b62aec86fa1ad80f2078fe0ce2454ba1651933755ea16cd67a1db94e2",
-            "be406d2a5b6188379c8780771122e2b95834ace5f24c234af66f4ff924116052",
             "32898752a4b3ae5f238407510fa9776cb7e32a838a924b7410d23cdc4d7d06e8",
         ),
         (
@@ -158,7 +154,6 @@ def test_return_expansion_order_is_golden(gems, expected_count, expected_digest)
             "ad53c8d24bd9da29c4275f5b2998b144914306bf2199658510b17d03b0b3dda1",
             33,
             "dabd092b2f7e6655fc640e6a2ebdfc2e81118884ce4ff54cdaf8e495246c28ac",
-            "5b91f8e1f0be3a4aa8af481131b41ffdc34c662307ac32b35bf331253232bb57",
             "60ca87d21bebfab18672dda53d1eae591a9a5b9788f288692a7c70f22882f89e",
         ),
     ],
@@ -169,7 +164,6 @@ def test_payment_base_and_encoder_order_is_golden(
     expected_digest,
     expected_base_count,
     expected_base_digest,
-    expected_v2_mask_digest,
     expected_v3_mask_digest,
 ):
     game = Game(seed=42)
@@ -181,46 +175,7 @@ def test_payment_base_and_encoder_order_is_golden(
     assert len(base_codes) == expected_base_count
     assert _digest_ints(base_codes) == expected_base_digest
 
-    cpp_mask = np.asarray(ActionEncoderCpp.get_action_mask(game), dtype=np.uint8)
-    scored_mask, scores = ActionEncoderCpp.get_action_mask_with_scores(game)
-    np.testing.assert_array_equal(scored_mask, cpp_mask)
-    assert _digest_mask(cpp_mask) == (
-        "3accc04aed17f72d2d7d65d312897160da067cd886be2095b4cdd5756c118da8"
-    )
-
-    expected_scores = np.zeros(ActionEncoderCpp.BASE_ACTION_COUNT, dtype=np.float32)
-    player = game.board.players[game.current_player]
-    for action in game.legal_actions:
-        action_id = ActionEncoderCpp.encode(action, game)
-        if action_id < 0:
-            continue
-        if action.type == ActionType.PURCHASE:
-            card = get_card(int(action.card_id))
-            total_cost = sum(int(value) for value in card.cost)
-            shortage = sum(
-                max(
-                    0,
-                    max(0, int(card.cost[color]) - int(player.bonuses[color]))
-                    - int(player.gems[color]),
-                )
-                for color in range(5)
-            )
-            cp = 100.0 if total_cost == 0 else (
-                (int(card.points) * 5.0 + 1.0)
-                / (0.5 * total_cost + 2.0 * shortage + 1.0)
-            )
-            expected_scores[action_id] = 1.0 + cp * 2.0
-        elif action.type in (ActionType.RESERVE_VISIBLE, ActionType.RESERVE_DECK):
-            expected_scores[action_id] = 0.5
-        elif action.type in (ActionType.TAKE_DIFFERENT, ActionType.TAKE_SAME):
-            expected_scores[action_id] = 0.2
-        elif action.type == ActionType.VISIT_NOBLE:
-            expected_scores[action_id] = 5.0
-    np.testing.assert_allclose(scores, expected_scores, rtol=1e-6, atol=0.0)
-
-    v2_mask = ActionEncoderV2.get_action_mask(game)
     v3_mask = ActionEncoderV3.get_action_mask(game)
-    assert _digest_mask(v2_mask) == expected_v2_mask_digest
     assert _digest_mask(v3_mask) == expected_v3_mask_digest
 
 
@@ -249,26 +204,13 @@ def test_waiting_noble_order_and_uncapped_base_compatibility_are_golden():
     )
     assert [int(action.noble_choice) for action in game.legal_actions] == noble_ids
 
-    cpp_ids = []
-    for encoder in (ActionEncoderCpp, ActionEncoderV2, ActionEncoderV3):
+    for encoder in (ActionEncoderV3, ActionEncoderV5):
         mask = np.asarray(encoder.get_action_mask(game), dtype=np.uint8)
         encoded = [encoder.encode(action, game) for action in game.legal_actions]
         assert np.flatnonzero(mask).tolist() == sorted(encoded)
-        if encoder is ActionEncoderCpp:
-            cpp_ids = encoded
         for action_id, action in zip(encoded, game.legal_actions):
-            decoded = (
-                encoder.decode(action_id, game)
-                if encoder is ActionEncoderCpp
-                else encoder.decode_and_match(action_id, game)
-            )
+            decoded = encoder.decode_and_match(action_id, game)
             assert _action_signature(decoded) == _action_signature(action)
-
-    score_mask, scores = ActionEncoderCpp.get_action_mask_with_scores(game)
-    np.testing.assert_array_equal(
-        score_mask, ActionEncoderCpp.get_action_mask(game)
-    )
-    assert all(scores[action_id] == pytest.approx(5.0) for action_id in cpp_ids)
 
     # This unusual public compatibility contract intentionally ignores the
     # waiting-noble state and still returns ordinary, unexpanded base actions.
@@ -314,15 +256,6 @@ def test_editor_boundary_keeps_the_existing_2048_action_prefix():
         "eae73ba015c46e69cb6b0fcabd30cd00cf4e0f24b9c0bd43a240f27883964a90"
     )
 
-    assert _digest_mask(ActionEncoderCpp.get_action_mask(game)) == (
-        "2cd31e44d7d56a2e1773aaac6915f915d1963f03ba225158ae7247bb48691e8a"
-    )
-    assert _digest_mask(ActionEncoderV2.get_action_mask(game)) == (
-        # The capped editor actions need eight returned tokens and are outside
-        # V2's finite return-pattern space. PASS is no longer used as a generic
-        # policy fallback; it is enabled only for a legal forced pass.
-        "c8efd835f2b27b732fe9fa88742a306e953c583eb5a55eb46dd60e64610b0dcb"
-    )
     assert _digest_mask(ActionEncoderV3.get_action_mask(game)) == (
         "5d86f808a3ed971a92e640de044877d3c6c20fa9c2712e79ac3d34482e251c37"
     )
@@ -430,12 +363,10 @@ def test_early_stop_consumers_preserve_invalid_card_id_exceptions():
         lambda game: game.legal_action_code_at(0),
         lambda game: game.apply_legal_action_index(0, False),
         lambda game: game.apply_random_action(0, False),
-        lambda game: ActionEncoderCpp.get_action_mask(game),
-        lambda game: ActionEncoderCpp.get_action_mask_with_scores(game),
-        lambda game: ActionEncoderV2.get_action_mask(game),
-        lambda game: ActionEncoderV2.decode_and_match(0, game),
         lambda game: ActionEncoderV3.get_action_mask(game),
         lambda game: ActionEncoderV3.decode_and_match(0, game),
+        lambda game: ActionEncoderV5.get_action_mask(game),
+        lambda game: ActionEncoderV5.decode_and_match(0, game),
     ]
 
     for consume in consumers:
@@ -463,18 +394,11 @@ def test_depleted_bank_take_is_available_in_every_encoder():
 
     assert list(map(int, game.legal_action_codes)) == [8]
     action = game.legal_actions[0]
-    assert ActionEncoderCpp.encode(action, game) == 0
-    assert ActionEncoderV2.encode(action, game) == 0
-    assert ActionEncoderV3.encode(action, game) == 0
+    for encoder in (ActionEncoderV3, ActionEncoderV5):
+        assert encoder.encode(action, game) == 0
+        assert np.flatnonzero(encoder.get_action_mask(game)).tolist() == [0]
 
-    cpp_mask = np.asarray(ActionEncoderCpp.get_action_mask(game))
-    v2_mask = np.asarray(ActionEncoderV2.get_action_mask(game))
-    v3_mask = np.asarray(ActionEncoderV3.get_action_mask(game))
-    assert np.flatnonzero(cpp_mask).tolist() == [0]
-    assert np.flatnonzero(v2_mask).tolist() == [0]
-    assert np.flatnonzero(v3_mask).tolist() == [0]
-
-    for encoder in (ActionEncoderV2, ActionEncoderV3):
+    for encoder in (ActionEncoderV3, ActionEncoderV5):
         matched = encoder.decode_and_match(0, game)
         assert _action_signature(matched) == _action_signature(action)
         assert game.is_legal(matched) is True

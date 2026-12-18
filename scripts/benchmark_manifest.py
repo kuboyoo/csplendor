@@ -24,7 +24,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-
 SCHEMA = "csplendor.benchmark_manifest.v1"
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -57,7 +56,6 @@ _SAFE_CMAKE_CACHE_KEYS = frozenset(
         "CMAKE_POSITION_INDEPENDENT_CODE",
         "CSPLENDOR_BUILD_ENGINE_BENCHMARK",
         "CSPLENDOR_BUILD_NATIVE_TESTS",
-        "CSPLENDOR_BUILD_PARALLEL_BENCHMARK",
         "CSPLENDOR_BUILD_PYTHON_MODULE",
         "CSPLENDOR_CARD_EQUIVALENCE_CLASSES",
         "CSPLENDOR_CLOSED_FORM_RETURN_COUNT",
@@ -67,7 +65,6 @@ _SAFE_CMAKE_CACHE_KEYS = frozenset(
         "CSPLENDOR_CACHE_REVEAL_SCORES",
         "CSPLENDOR_REUSE_SEARCH_SCRATCH",
         "CSPLENDOR_SOLVER_NORMAL_ROLLBACK",
-        "CSPLENDOR_MCTS_LEGACY_TREE_RECORDS",
         "CSPLENDOR_V3_PAYMENT_DP",
         "CSPLENDOR_GROUP_TAKE_CANDIDATES",
         "CSPLENDOR_RETURN_RANK_SELECTION",
@@ -101,7 +98,6 @@ _BENCHMARK_BUILD_KEYS = _SAFE_CMAKE_CACHE_KEYS - {
     # These only decide which sibling targets are generated; they do not alter
     # benchmark_engine_hotpaths or csplendor_core compile options.
     "CSPLENDOR_BUILD_NATIVE_TESTS",
-    "CSPLENDOR_BUILD_PARALLEL_BENCHMARK",
     "CSPLENDOR_BUILD_PYTHON_MODULE",
     # This is the explicit Phase-1A A/B experiment axis. Preserve its value in
     # each manifest, but do not reject the intended OFF/ON comparison solely
@@ -137,8 +133,6 @@ _BENCHMARK_BUILD_KEYS = _SAFE_CMAKE_CACHE_KEYS - {
     "CSPLENDOR_REUSE_SEARCH_SCRATCH",
     # Phase-3D-1 ordinary transition rollback experiment axis.
     "CSPLENDOR_SOLVER_NORMAL_ROLLBACK",
-    # Phase-4B-1 legacy MCTS record representation experiment axis.
-    "CSPLENDOR_MCTS_LEGACY_TREE_RECORDS",
     # Phase-5D codec experiment axis; no schema or numerical policy change.
     "CSPLENDOR_V3_PAYMENT_DP",
     "CSPLENDOR_GROUP_TAKE_CANDIDATES",

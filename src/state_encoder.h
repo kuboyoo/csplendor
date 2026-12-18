@@ -25,7 +25,7 @@ static constexpr size_t PUBLIC_CARD_FEATURE_SIZE =
     csplendor::encoding::StateFeatureV1::PUBLIC_CARD_FEATURE_SIZE;
 
 /**
- * C++ implementation of StateFeaturizer for encoding game state.
+ * State feature V1 encoder (196 base features of the 316-dim model input).
  * Supports observer-aware encoding to hide opponent's hidden reserved cards.
  */
 namespace state_encoder_detail {

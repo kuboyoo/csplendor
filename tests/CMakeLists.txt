@@ -16,12 +16,9 @@ csplendor_add_native_test(state_feature_table_unit state_feature_table_unit.cpp
 
 csplendor_add_native_test(action_selection_unit action_selection_unit.cpp
                           "unit;selection;oracle" 120)
-target_compile_definitions(action_selection_unit PRIVATE CSPLENDOR_ACTION_ENCODER_REFERENCE=1)
 
 set(CSPLENDOR_STANDALONE_HEADERS
     action.h
-    action_encoder.h
-    action_encoder_v2.h
     action_encoder_v3.h
     action_encoder_v5.h
     board.h
@@ -29,7 +26,6 @@ set(CSPLENDOR_STANDALONE_HEADERS
     game.h
     game_snapshot.h
     information_state.h
-    mcts.h
     move_generator.h
     noble_data.h
     player.h
@@ -78,51 +74,6 @@ file(GENERATE OUTPUT "${rollback_fault_header_source}"
 csplendor_add_native_test(header_solver_rollback_faults "${rollback_fault_header_source}"
                           "header;standalone;internal" 10)
 
-csplendor_add_native_test(mcts_parallel_unit mcts_parallel_unit.cpp
-                          "unit;replay" 30)
-target_compile_definitions(mcts_parallel_unit PRIVATE CSPLENDOR_MCTS_TESTING=1)
-csplendor_add_native_test(mcts_parallel_stress mcts_parallel_stress.cpp
-                          "stress" 60)
-add_library(mcts_parallel_scheduler_suites OBJECT mcts_parallel_scheduler.cpp)
-target_link_libraries(
-  mcts_parallel_scheduler_suites
-  PRIVATE csplendor_core_config csplendor_warnings Threads::Threads)
-
-function(csplendor_add_scheduler_suite target source labels timeout)
-  add_executable(
-    ${target} ${source} $<TARGET_OBJECTS:mcts_parallel_scheduler_suites>)
-  target_link_libraries(
-    ${target} PRIVATE csplendor_core csplendor_sanitizer csplendor_warnings
-                      Threads::Threads)
-  add_test(NAME ${target} COMMAND ${target})
-  set_tests_properties(${target} PROPERTIES LABELS "${labels}"
-                                           TIMEOUT "${timeout}")
-  if(CSPLENDOR_SANITIZER STREQUAL "thread")
-    set_property(TEST ${target} APPEND PROPERTY LABELS tsan)
-  endif()
-endfunction()
-
-csplendor_add_scheduler_suite(
-  mcts_scheduler_lifecycle mcts_scheduler_lifecycle_main.cpp
-  "unit;scheduler;lifecycle" 60)
-csplendor_add_scheduler_suite(
-  mcts_scheduler_limits mcts_scheduler_limits_main.cpp
-  "unit;scheduler;limits;failure-injection;stress" 90)
-csplendor_add_scheduler_suite(
-  mcts_scheduler_hidden mcts_scheduler_hidden_main.cpp
-  "unit;scheduler;determinization;hidden-information" 120)
-csplendor_add_native_test(mcts_parallel_replay mcts_parallel_replay.cpp
-                          "unit;replay;deterministic;root-parallel" 90)
-csplendor_add_native_test(mcts_optimization_unit mcts_optimization_unit.cpp
-                          "unit;optimization;equivalence" 90)
-csplendor_add_native_test(mcts_legacy_records_unit mcts_legacy_records_unit.cpp
-                          "unit;mcts;ownership;prune;equivalence" 90)
-target_compile_definitions(mcts_legacy_records_unit PRIVATE CSPLENDOR_MCTS_TESTING=1)
-target_compile_definitions(
-  mcts_optimization_unit
-  PRIVATE CSPLENDOR_MCTS_TESTING=1 CSPLENDOR_ACTION_ENCODER_REFERENCE=1)
-csplendor_add_native_test(mcts_ownership_unit mcts_ownership_unit.cpp
-                          "unit;mcts;ownership;lifecycle;configuration" 30)
 csplendor_add_native_test(game_snapshot_unit game_snapshot_unit.cpp
                           "unit;snapshot;serialization;standalone-header" 30)
 csplendor_add_native_test(information_state_unit information_state_unit.cpp

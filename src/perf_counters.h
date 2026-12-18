@@ -91,65 +91,6 @@ enum class Counter : size_t {
   SolverVisibleRefillSortCandidates,
   SolverDefenderReserveSortCandidates,
   SolverCardEquivalenceLookups,
-  ParallelTreeLookups,
-  ParallelAccessEpochUpdates,
-  ParallelEdgeLookups,
-  ParallelEdgeComparisons,
-  ParallelReservationOccupancySamples,
-  ParallelReservationOccupancySum,
-  ParallelReservationOccupancyMax,
-  ParallelReservationOccupancy0,
-  ParallelReservationOccupancy1,
-  ParallelReservationOccupancy2,
-  ParallelReservationOccupancy3,
-  ParallelReservationOccupancy4Plus,
-  ParallelLiveReservationInserts,
-  ParallelLiveReservationAllocations,
-  ParallelLiveReservationRehashes,
-  ParallelLedgerAtomicIncrements,
-  ParallelLedgerIssuanceAtomicIncrements,
-  ParallelLedgerSelectionAtomicIncrements,
-  ParallelLedgerEvaluationAtomicIncrements,
-  ParallelLedgerCompletionAtomicIncrements,
-  ParallelLedgerReservationAtomicIncrements,
-  ParallelLedgerErrorAtomicIncrements,
-  ParallelNodeLockAcquisitions,
-  ParallelNodeLockWaitNanoseconds,
-  ParallelNodeLockHoldNanoseconds,
-  ParallelShardLockAcquisitions,
-  ParallelShardLockWaitNanoseconds,
-  ParallelShardLockHoldNanoseconds,
-  ParallelQueueWaitNanoseconds,
-  ParallelQueueFullWaits,
-  ParallelQueueEmptyWaits,
-  ParallelWorkerIdleNanoseconds,
-  ParallelCoordinatorIdleNanoseconds,
-  ParallelBatchCount,
-  ParallelBatchItems,
-  ParallelTraversalRootLockAcquisitions,
-  ParallelTraversalRootLockWaitNanoseconds,
-  ParallelTraversalRootLockHoldNanoseconds,
-  ParallelTraversalRootReservationSamples,
-  ParallelTraversalRootReservationSum,
-  ParallelTraversalRootReservationMax,
-  ParallelTraversalRootReservationFourPlus,
-  ParallelTraversalRootReservationSixteenPlus,
-  ParallelTraversalDepthOneLockAcquisitions,
-  ParallelTraversalDepthOneLockWaitNanoseconds,
-  ParallelTraversalDepthOneLockHoldNanoseconds,
-  ParallelTraversalDepthOneReservationSamples,
-  ParallelTraversalDepthOneReservationSum,
-  ParallelTraversalDepthOneReservationMax,
-  ParallelTraversalDepthOneReservationFourPlus,
-  ParallelTraversalDepthOneReservationSixteenPlus,
-  ParallelTraversalDeepLockAcquisitions,
-  ParallelTraversalDeepLockWaitNanoseconds,
-  ParallelTraversalDeepLockHoldNanoseconds,
-  ParallelTraversalDeepReservationSamples,
-  ParallelTraversalDeepReservationSum,
-  ParallelTraversalDeepReservationMax,
-  ParallelTraversalDeepReservationFourPlus,
-  ParallelTraversalDeepReservationSixteenPlus,
   Count,
 };
 
@@ -166,20 +107,6 @@ struct Snapshot {
 const char *counter_name(Counter counter) noexcept;
 
 #ifdef CSPLENDOR_PERF_INSTRUMENTATION
-enum class BlockingRole : uint8_t { None, Worker, Coordinator };
-
-// Traversal-only attribution. Coordinator backpropagation/cleanup is kept
-// in the existing aggregate counters, not mislabelled with a worker depth.
-int traversal_depth() noexcept;
-class TraversalDepthScope {
-public:
-  explicit TraversalDepthScope(int depth) noexcept;
-  ~TraversalDepthScope();
-private:
-  int previous_;
-};
-void record_traversal_lock(int depth, bool acquired, uint64_t nanoseconds) noexcept;
-
 class SolverTtProbeScope {
 public:
   SolverTtProbeScope() noexcept;
@@ -195,17 +122,6 @@ private:
   bool active_ = true;
 };
 
-class BlockingCallScope {
-public:
-  explicit BlockingCallScope(BlockingRole role) noexcept;
-  BlockingCallScope(const BlockingCallScope &) = delete;
-  BlockingCallScope &operator=(const BlockingCallScope &) = delete;
-  ~BlockingCallScope();
-
-private:
-  BlockingRole previous_ = BlockingRole::None;
-};
-
 // Counter updates are safe from multiple participating threads. reset() must
 // run before those producers start. snapshot() is data-race-free during an
 // active search, but its independently relaxed loads are not a coherent
@@ -215,9 +131,6 @@ void reset() noexcept;
 void add(Counter counter, uint64_t amount = 1) noexcept;
 void update_max(Counter counter, uint64_t candidate) noexcept;
 void note_solver_tt_key_comparison() noexcept;
-void record_reservation_occupancy(size_t occupancy) noexcept;
-void record_live_reservation_insert(size_t buckets_before,
-                                    size_t buckets_after) noexcept;
 Snapshot snapshot() noexcept;
 #else
 inline void reset() noexcept {}
@@ -248,23 +161,7 @@ inline Snapshot snapshot() noexcept { return {}; }
   ::csplendor::perf::note_solver_tt_key_comparison()
 #define CSPLENDOR_PERF_TT_PROBE_SCOPE(name)                                    \
   ::csplendor::perf::SolverTtProbeScope name
-#define CSPLENDOR_PERF_TRAVERSAL_DEPTH(depth) \
-  ::csplendor::perf::TraversalDepthScope traversal_depth_scope(depth)
 #define CSPLENDOR_PERF_TT_PROBE_FINISH(name) name.finish()
-#define CSPLENDOR_PERF_RESERVATION_OCCUPANCY(occupancy)                        \
-  ::csplendor::perf::record_reservation_occupancy(                             \
-      static_cast<size_t>(occupancy))
-#define CSPLENDOR_PERF_LIVE_RESERVATION_INSERT(before, after)                  \
-  ::csplendor::perf::record_live_reservation_insert(                           \
-      static_cast<size_t>(before), static_cast<size_t>(after))
-#define CSPLENDOR_PERF_LEDGER_ADD(group, amount)                               \
-  do {                                                                         \
-    CSPLENDOR_PERF_ADD(ParallelLedgerAtomicIncrements, amount);                \
-    CSPLENDOR_PERF_ADD(group, amount);                                         \
-  } while (false)
-#define CSPLENDOR_PERF_BLOCKING_SCOPE(name, role)                              \
-  ::csplendor::perf::BlockingCallScope name(                                   \
-      ::csplendor::perf::BlockingRole::role)
 #else
 #define CSPLENDOR_PERF_INC(name)                                               \
   do {                                                                         \
@@ -284,20 +181,7 @@ inline Snapshot snapshot() noexcept { return {}; }
 #define CSPLENDOR_PERF_TT_PROBE_SCOPE(name)                                    \
   do {                                                                         \
   } while (false)
-#define CSPLENDOR_PERF_TRAVERSAL_DEPTH(depth) do {} while (false)
 #define CSPLENDOR_PERF_TT_PROBE_FINISH(name)                                   \
-  do {                                                                         \
-  } while (false)
-#define CSPLENDOR_PERF_RESERVATION_OCCUPANCY(occupancy)                        \
-  do {                                                                         \
-  } while (false)
-#define CSPLENDOR_PERF_LIVE_RESERVATION_INSERT(before, after)                  \
-  do {                                                                         \
-  } while (false)
-#define CSPLENDOR_PERF_LEDGER_ADD(group, amount)                               \
-  do {                                                                         \
-  } while (false)
-#define CSPLENDOR_PERF_BLOCKING_SCOPE(name, role)                              \
   do {                                                                         \
   } while (false)
 #endif

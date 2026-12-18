@@ -44,18 +44,22 @@ from typing import Any, Iterable, Mapping, Sequence
 try:
     from benchmark_manifest import (
         ROOT,
-        SCHEMA as MANIFEST_SCHEMA,
         atomic_write_json,
         collect_manifest,
         sha256_file,
     )
+    from benchmark_manifest import (
+        SCHEMA as MANIFEST_SCHEMA,
+    )
 except ModuleNotFoundError:  # Importing as scripts.run_paired_benchmarks.
     from scripts.benchmark_manifest import (  # type: ignore[no-redef]
         ROOT,
-        SCHEMA as MANIFEST_SCHEMA,
         atomic_write_json,
         collect_manifest,
         sha256_file,
+    )
+    from scripts.benchmark_manifest import (
+        SCHEMA as MANIFEST_SCHEMA,
     )
 
 
@@ -80,27 +84,12 @@ _CONFIG_COUNTERS = frozenset({"instrumentation_enabled", "requested_node_limit"}
 _CORRECTNESS_COUNTERS = frozenset(
     {
         "actions_per_call",
-        "cancelled",
-        "completed",
-        "completed_evaluated",
-        "completed_max_depth",
-        "completed_terminal",
         "deck_cards",
         "deck_reserve_branches",
         "deck_reserve_candidates",
-        "evaluated_boards",
-        "duplicate_result",
-        "failed",
         "game_resets",
-        "inference_requests",
-        "integrity_errors",
-        "invalid_replay",
-        "issued",
-        "leaf_requests",
         "legal_actions",
         "legal_moves",
-        "mask_popcount",
-        "measured_root_visits",
         "memo_hits",
         "memoized_states",
         "nodes",
@@ -109,57 +98,18 @@ _CORRECTNESS_COUNTERS = frozenset(
         "persistent_memo_hits",
         "purchase_transitions",
         "purchased_cards",
-        "reservations_aborted",
-        "reservations_committed",
         "reveal_branches",
-        "root_q_digest",
-        "root_visit_digest",
-        "root_visits",
-        "root_visits_before",
-        "selected",
-        "stale_result",
         "terminal_nodes",
-        "terminal_paths",
-        "tree_size",
         "tt_entries",
         "tt_hits",
         "tt_probes",
         "tt_stores",
-        "virtual_loss_added",
-        "virtual_loss_released",
         "hash_oracle_failures",
         "solver_reveal_state_oracle_failures",
     }
 )
 _MEASUREMENT_COUNTERS = frozenset(
     {
-        "parallel_traversal_root_lock_acquisitions",
-        "parallel_traversal_root_lock_wait_nanoseconds",
-        "parallel_traversal_root_lock_hold_nanoseconds",
-        "parallel_traversal_root_reservation_samples",
-        "parallel_traversal_root_reservation_sum",
-        "parallel_traversal_root_reservation_max",
-        "parallel_traversal_root_reservation_four_plus",
-        "parallel_traversal_root_reservation_sixteen_plus",
-        "parallel_traversal_depth_one_lock_acquisitions",
-        "parallel_traversal_depth_one_lock_wait_nanoseconds",
-        "parallel_traversal_depth_one_lock_hold_nanoseconds",
-        "parallel_traversal_depth_one_reservation_samples",
-        "parallel_traversal_depth_one_reservation_sum",
-        "parallel_traversal_depth_one_reservation_max",
-        "parallel_traversal_depth_one_reservation_four_plus",
-        "parallel_traversal_depth_one_reservation_sixteen_plus",
-        "parallel_traversal_deep_lock_acquisitions",
-        "parallel_traversal_deep_lock_wait_nanoseconds",
-        "parallel_traversal_deep_lock_hold_nanoseconds",
-        "parallel_traversal_deep_reservation_samples",
-        "parallel_traversal_deep_reservation_sum",
-        "parallel_traversal_deep_reservation_max",
-        "parallel_traversal_deep_reservation_four_plus",
-        "parallel_traversal_deep_reservation_sixteen_plus",
-        "mcts_game_scratch_cold_starts",
-        "mcts_game_scratch_resets",
-        "mcts_game_scratch_provenance_capacity_bytes_max",
         "solver_deck_rollback_captures",
         "solver_deck_rollback_saved_cards",
         "solver_visible_purchase_refills",
@@ -187,14 +137,8 @@ _MEASUREMENT_COUNTERS = frozenset(
         "action_vector_reallocations",
         "board_restores",
         "board_snapshot_copies",
-        "callback_batches",
-        "callback_items",
         "clone_light_calls",
         "determinization_clone_calls",
-        "evaluation_owners",
-        "expansion_claimed",
-        "expansion_published",
-        "expansion_waited",
         "exact_deck_card_salts_visited",
         "exact_hash_cache_hits",
         "exact_hash_cache_misses",
@@ -210,45 +154,8 @@ _MEASUREMENT_COUNTERS = frozenset(
         "global_new_array_calls",
         "global_new_bytes",
         "global_new_calls",
-        "inference_waiters",
-        "max_inflight",
         "observable_hash_calls",
         "observable_hash_fields_visited",
-        "parallel_access_epoch_updates",
-        "parallel_batch_count",
-        "parallel_batch_items",
-        "parallel_coordinator_idle_nanoseconds",
-        "parallel_edge_comparisons",
-        "parallel_edge_lookups",
-        "parallel_ledger_atomic_increments",
-        "parallel_ledger_completion_atomic_increments",
-        "parallel_ledger_error_atomic_increments",
-        "parallel_ledger_evaluation_atomic_increments",
-        "parallel_ledger_issuance_atomic_increments",
-        "parallel_ledger_reservation_atomic_increments",
-        "parallel_ledger_selection_atomic_increments",
-        "parallel_live_reservation_allocations",
-        "parallel_live_reservation_inserts",
-        "parallel_live_reservation_rehashes",
-        "parallel_node_lock_acquisitions",
-        "parallel_node_lock_hold_nanoseconds",
-        "parallel_node_lock_wait_nanoseconds",
-        "parallel_queue_empty_waits",
-        "parallel_queue_full_waits",
-        "parallel_queue_wait_nanoseconds",
-        "parallel_reservation_occupancy_0",
-        "parallel_reservation_occupancy_1",
-        "parallel_reservation_occupancy_2",
-        "parallel_reservation_occupancy_3",
-        "parallel_reservation_occupancy_4_plus",
-        "parallel_reservation_occupancy_max",
-        "parallel_reservation_occupancy_samples",
-        "parallel_reservation_occupancy_sum",
-        "parallel_shard_lock_acquisitions",
-        "parallel_shard_lock_hold_nanoseconds",
-        "parallel_shard_lock_wait_nanoseconds",
-        "parallel_tree_lookups",
-        "parallel_worker_idle_nanoseconds",
         "solver_board_rollbacks",
         "solver_card_equivalence_lookups",
         "solver_visible_refill_score_calls",
@@ -294,21 +201,6 @@ _MEASUREMENT_COUNTERS = frozenset(
         "solver_tt_stores",
     }
 )
-_PARALLEL_SCHEDULING_COUNTERS = frozenset(
-    {
-        "evaluated_boards",
-        "inference_requests",
-        "reservations_committed",
-        "root_q_digest",
-        "root_visit_digest",
-        "selected",
-        "tree_size",
-        "virtual_loss_added",
-        "virtual_loss_released",
-    }
-)
-
-
 class BenchmarkContractError(ValueError):
     """Raised when two runs are unsafe to compare."""
 
@@ -319,10 +211,6 @@ def counter_contract_manifest() -> dict[str, Any]:
         "configuration_exact": sorted(_CONFIG_COUNTERS),
         "correctness_exact": sorted(_CORRECTNESS_COUNTERS),
         "measurement_keyset_exact": sorted(_MEASUREMENT_COUNTERS),
-        "parallel_scheduler_threads_gt_1_measurement_overrides": sorted(
-            _PARALLEL_SCHEDULING_COUNTERS
-        ),
-        "parallel_scheduler_threads_1_strict": True,
     }
 
 
@@ -992,22 +880,7 @@ def _integer(value: Any, field: str, *, positive: bool = False) -> int:
     return value
 
 
-def counter_classification(
-    name: str,
-    *,
-    workload: str | None = None,
-    semantics: Mapping[str, Any] | None = None,
-) -> str:
-    # A multi-worker scheduler is intentionally race-scheduled.  Its completed
-    # simulation/error invariants stay strict, while search shape and ownership
-    # counts are measurements.  The 1-worker deterministic gate remains strict.
-    if (
-        workload == "parallel_scheduler"
-        and isinstance(semantics, Mapping)
-        and semantics.get("threads", 1) > 1
-        and name in _PARALLEL_SCHEDULING_COUNTERS
-    ):
-        return "measurement"
+def counter_classification(name: str) -> str:
     if name in _CONFIG_COUNTERS:
         return "configuration"
     if name in _CORRECTNESS_COUNTERS:
@@ -1110,11 +983,7 @@ def _validate_counter_pair(
             f"missing_baseline={sorted(set(right) - set(left))})"
         )
     for name in sorted(left):
-        classification = counter_classification(
-            name,
-            workload=str(baseline["workload"]),
-            semantics=baseline["semantics"],
-        )
+        classification = counter_classification(name)
         if (
             classification in {"configuration", "correctness"}
             and left[name] != right[name]
@@ -1423,11 +1292,7 @@ def _summary_for_runs(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]
         for name in sorted(counter_names):
             values = [mapping[key]["counters"][name] for mapping in maps]
             counter_summary[name] = {
-                "classification": counter_classification(
-                    name,
-                    workload=str(first["workload"]),
-                    semantics=first["semantics"],
-                ),
+                "classification": counter_classification(name),
                 **_counter_value_statistics(values),
             }
         if counter_summary:
@@ -1627,11 +1492,7 @@ def _comparison_from_paired_samples(
                 mapping[1][key]["counters"][name] for mapping in pair_maps
             ]
             counter_comparison[name] = {
-                "classification": counter_classification(
-                    name,
-                    workload=str(first["workload"]),
-                    semantics=first["semantics"],
-                ),
+                "classification": counter_classification(name),
                 "A": _counter_value_statistics(baseline_values),
                 "B": _counter_value_statistics(candidate_values),
                 "identical_in_every_pair": baseline_values == candidate_values,
@@ -1866,11 +1727,7 @@ def _comparison_from_unpaired_samples(
                 mapping[key]["counters"][name] for mapping in right_maps
             ]
             counter_comparison[name] = {
-                "classification": counter_classification(
-                    name,
-                    workload=str(first["workload"]),
-                    semantics=first["semantics"],
-                ),
+                "classification": counter_classification(name),
                 "A": _counter_value_statistics(baseline_values),
                 "B": _counter_value_statistics(candidate_values),
                 "identical_across_collections": (

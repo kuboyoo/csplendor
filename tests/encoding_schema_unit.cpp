@@ -1,5 +1,3 @@
-#include "action_encoder.h"
-#include "action_encoder_v2.h"
 #include "action_encoder_v3.h"
 #include "encoding_schema.h"
 #include "state_encoder.h"
@@ -48,38 +46,20 @@ uint64_t decoded_action_digest(const Game &game, int size) {
 }
 
 void test_action_schemas_and_full_id_golden() {
-  using csplendor::encoding::ActionSpaceV1;
-  using csplendor::encoding::ActionSpaceV2;
   using csplendor::encoding::ActionSpaceV3;
 
-  static_assert(ActionSpaceV1::SIZE == 48);
-  static_assert(ActionSpaceV2::SIZE == 4869);
   static_assert(ActionSpaceV3::SIZE == 3133);
-  static_assert(ActionEncoderCpp::BASE_ACTION_COUNT == ActionSpaceV1::SIZE);
-  static_assert(ActionEncoderV2::ACTION_SIZE == ActionSpaceV2::SIZE);
   static_assert(ActionEncoderV3::ACTION_SIZE == ActionSpaceV3::SIZE);
-  static_assert(ActionEncoderV2::OFFSET_PASS == ActionSpaceV2::OFFSET_PASS);
   static_assert(ActionEncoderV3::OFFSET_PURCHASE ==
                 ActionSpaceV3::OFFSET_PURCHASE);
 
-  check_action_sections<ActionSpaceV1>();
-  check_action_sections<ActionSpaceV2>();
   check_action_sections<ActionSpaceV3>();
 
-  check(std::string_view(ActionSpaceV1::fingerprint()) ==
-        "csplendor.action.v1;size=48;layout=10,5,12,3,12,3,3");
-  check(std::string_view(ActionSpaceV2::fingerprint()) ==
-        "csplendor.action.v2;size=4869;layout="
-        "840,140,84,21,3024,756,3,1");
   check(std::string_view(ActionSpaceV3::fingerprint()) ==
         "csplendor.action.v3;size=3133;layout="
         "840,140,84,21,2035,12,1");
 
   const Game game(42);
-  check(decoded_action_digest<ActionEncoderCpp>(game, ActionSpaceV1::SIZE) ==
-        0x2b6c6bfb7226c44dULL);
-  check(decoded_action_digest<ActionEncoderV2>(game, ActionSpaceV2::SIZE) ==
-        0xb076fc64ccd1e74aULL);
   check(decoded_action_digest<ActionEncoderV3>(game, ActionSpaceV3::SIZE) ==
         0xf3c8519bf281d5f3ULL);
 }
