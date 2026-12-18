@@ -210,6 +210,8 @@ python -m pip install -e '.[dev]'
 python -m pytest -m performance tests/test_perf.py --junitxml=build/performance.xml
 ```
 
+CIでは実行時間を比べず、ピークメモリの上限と命令数の新旧比較を見ます（[CIでの性能の検査](performance_ci.md)）。
+
 XMLには `legal_actions_per_sec` などの測定値が記録されます。このテストは退行検出用で、F1のpaired A/Bとは異なる手順です。厳密な比較には上のF1報告のfixture・build条件・再現手順を使ってください。
 
 測定値には対象commit、CPU、compiler、CPU target、Python版、局面・seed、支払いモード、thread数、warmup・標本数を添えます。異なる局面・仕事・計測経路の値を一律の「エンジン速度」に換算しません。

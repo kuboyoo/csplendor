@@ -1,5 +1,15 @@
 # 変更履歴 / Changelog
 
+## 未出荷：CI に性能の検査を足す（2026-12-18）
+
+GitHub の実行環境では実行時間が 10〜20% ぶれるので、ぶれない量を見る（`doc/performance_ci.md`）。
+
+- ピークメモリの上限（`tests/test_resource_budget.py`、Linux）。V3 探索（dlsplendor の既定、サイトの既定）と詰み探索で、
+  処理中のピーク RSS の増分が上限（2026-12-18 の実測のおよそ 1.35〜1.5 倍）を超えたら失敗にする。
+- 命令数の新旧比較（`perf-instructions` ジョブ、`scripts/perf_instructions.py`）。比べる元と今の commit を同じジョブで
+  ビルドし、cachegrind で V3 探索・詰み探索・ルール・符号化の命令数を比べる。+3% を超えたら警告する（失敗にはしない）。
+  2a83cc1 と 881a07a の比較では、ルールの呼び出しが +1.7%、ほかは 0.99〜1.00 倍だった。
+
 ## 未出荷：置き換え済みのものを消す（2026-12-18、第3次計画の段 1）
 
 挙動は変えない（`tests/test_engine_golden.py` のビット一致層は同じ）。使う側（dlsplendor・splendorgui・bgasplendor など）は

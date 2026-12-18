@@ -24,6 +24,7 @@
 | [ソルバー仕様](SOLVER.md) | 深さ・証明・Unknown・予算の契約 |
 | [V3多対局探索](mcts_v3.md) | 唯一の木探索。V5の3,049行動上のPUCT。多対局の葉バッチ、決定化、サンプル型chance、対局単位のマルチスレッド |
 | [速度ベンチマーク](performance_benchmarks.md) | 測定値、条件、対象commit、再現手順 |
+| [CIでの性能の検査](performance_ci.md) | ピークメモリの上限と、命令数の新旧比較（cachegrind） |
 
 ## 対戦サービス・外部AIを接続する
 

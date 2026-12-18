@@ -103,6 +103,36 @@ jobs:
       - name: Run native tests
         run: ctest --test-dir build/native --output-on-failure
 
+  perf-instructions:
+    # Instruction counts of fixed workloads, base vs head (doc/performance_ci.md §2). Warns only.
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install valgrind and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Build head and base extensions in place
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base=$(git merge-base "$BASE_SHA" HEAD)
+          echo "base=$base head=$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          git worktree add ../perf-base "$base"
+          python setup.py build_ext --inplace
+          (cd ../perf-base && python setup.py build_ext --inplace)
+      - name: Compare instruction counts
+        run: python scripts/perf_instructions.py compare --base ../perf-base --head . --threshold 3
+
   cpp-coverage:
     runs-on: ubuntu-latest
     steps:
