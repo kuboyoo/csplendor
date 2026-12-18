@@ -20,7 +20,8 @@ prefixes); the final-round proof DAG follows a pending token return.
   いたため、予算を残して空のバッチを返すことがあった。行を作らない探索は数えず、`collect()` は予算が残る限り続ける。
   `chance_enumeration_depth=0`（dlsplendor とサイトの既定）では起きない。
 - `set_root_visit_floor`: root がまだ評価されていない新しい木では、root の評価に使う 1 回を残りから引いて検査する
-  （予算 1・下限 1 を受け付けて訪問 0 になっていた）。root で合法でない行動 ID は `ValueError` にする（黙って無視していた）。
+  （予算 1・下限 1 を受け付けて訪問 0 になっていた）。評価待ちの葉の分も引き、合計は 64 ビットで数える（巨大な指定が
+  あふれて通っていた）。root で合法でない行動 ID は `ValueError` にする（黙って無視していた）。
 - `advance_game`: 支払いモード・補充モードが前の root と違う局面では木を再利用しない（合法手が変わり、合法手が候補から
   消えることがあった）。
 

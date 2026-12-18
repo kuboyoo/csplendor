@@ -96,7 +96,7 @@ def _production_config(variant):
     if variant == "dlsplendor":
         config.num_simulations, config.leaf_batch_size = 200, 128
     else:
-        config.num_simulations, config.leaf_batch_size = 160, 8
+        config.num_simulations, config.leaf_batch_size = 800, 8
     return config
 
 

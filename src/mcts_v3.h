@@ -743,14 +743,19 @@ public:
   // Compulsory root comparisons: each action receives at least `visits`
   // additional root visits (on top of visits it already has) before ordinary
   // PUCT resumes. The actions must be legal at the root and the total must fit
-  // in the simulations still to run, less the root's own evaluation while the
-  // root is not expanded; on error the previous floors stay.
+  // in the visits still free (below); on error the previous floors stay.
   void set_root_visit_floor(const std::vector<std::pair<int32_t, int>> &requested) {
     std::vector<int32_t> legal;
     auto collect_legal = [&legal](int id, const Action &) { legal.push_back(id); };
     ActionEncoderV5::for_each_legal_with_id(root_, collect_legal);
+    // Visits still free for the floors: the budget less the finished
+    // simulations, the leaves awaiting evaluation, and the root's own
+    // evaluation while the root is neither expanded nor awaiting it.
+    const Node &top = root();
+    const int64_t available = static_cast<int64_t>(budget_) - completed_ - pending_count_ -
+                              (top.expanded || top.pending ? 0 : 1);
     std::vector<Floor> floors;
-    int total = 0;
+    int64_t total = 0;
     for (const auto &[action_id, visits] : requested) {
       if (visits < 0)
         throw std::invalid_argument("root visit floor must be non-negative");
@@ -759,15 +764,14 @@ public:
       if (visits == 0)
         continue;
       total += visits;
+      if (total > available)
+        throw std::invalid_argument("root visit floors exceed the remaining simulation budget");
       int existing = 0;
       const Edge *edge = root().find(action_id);
       if (edge != nullptr && edge->child >= 0)
         existing = static_cast<int>(nodes_[edge->child].visits);
       floors.push_back(Floor{action_id, existing, existing + visits});
     }
-    const int root_evaluation = root().expanded ? 0 : 1;
-    if (total > budget_ - completed_ - root_evaluation)
-      throw std::invalid_argument("root visit floors exceed the remaining simulation budget");
     floors_ = std::move(floors);
   }
 

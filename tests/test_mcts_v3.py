@@ -1029,3 +1029,21 @@ def test_tree_reuse_needs_the_same_payment_and_refill_modes(mode):
     assert searched().advance_game(0, root, [own, reply], observer, seed=2)
     setattr(root, mode, True)
     assert not searched().advance_game(0, root, [own, reply], observer, seed=2)
+
+
+def test_root_visit_floor_counts_without_overflow_and_leaves_pending_leaves_out():
+    game = cs.Game(seed=101)
+    legal = np.flatnonzero(cs.ActionEncoderV5.get_action_mask(game)).tolist()
+    config = cs.V3SearchConfig()
+    config.num_simulations = 5
+    config.leaf_batch_size = 1
+    session = cs.V3SearchSession(config)
+    session.add_game(game, game.current_player, seed=2)
+    with pytest.raises(ValueError):
+        session.set_root_visit_floor(0, legal[:2], [2**30, 2**30])
+    features, ids, offsets, slots = session.collect()  # the root
+    uniform_apply(session, features, ids, offsets, slots)
+    session.collect()  # one leaf awaits its evaluation: 3 visits are free
+    with pytest.raises(ValueError):
+        session.set_root_visit_floor(0, [legal[1]], [4])
+    session.set_root_visit_floor(0, [legal[1]], [3])
