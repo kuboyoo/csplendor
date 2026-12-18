@@ -21,7 +21,7 @@ pybind11によるPython API、固定長action space、state feature、逐次/実
 - 48手のV1、4869手のV2、3133手のV3、3049手のV5 action encodingと196要素のstate feature V1。
 - hidden informationのobserver-aware determinization。
 - 安定した逐次MCTSと、experimental opt-inのshared-tree/root-parallel MCTS。
-- visible-only/reveal-verified solverとPython DFPN/puzzle tooling。
+- visible-only/reveal-verified solverと詰み問題集のtooling。
 - session、KIFU、replayをservice/store境界へ分けたoptional FastAPI application。
 
 ## Repository構成

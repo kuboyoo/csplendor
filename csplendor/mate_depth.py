@@ -12,7 +12,6 @@ from ._csplendor import (
     get_card,
     get_noble,
     resolve_max_memo_states,
-    resolve_search_table_caps,
     solve_reveal_verified_mate_cpp,
 )
 from .api.usi_kifu import action_to_usi
@@ -120,8 +119,6 @@ def search_reveal_verified_mate_depths(
     line_transplant: bool = True,
     no_take_probe: bool = False,
     max_memo_states: int = 0,
-    algorithm: str = "dfs",
-    dfpn_table_bytes: int = 0,
 ) -> dict[str, Any]:
     """Search consecutive mate depths until a sound stopping condition.
 
@@ -142,15 +139,10 @@ def search_reveal_verified_mate_depths(
     It may stop before searching only when it can emit a separate, unbounded
     certificate (a terminal non-attacker result or a score ceiling below 15).
 
-    ``algorithm`` selects the native search of every depth (``"dfs"`` or
-    ``"dfpn"``, doc/mate_dfpn_cpp_design.md); verdicts are the same.
-    ``dfpn_table_bytes`` (0 = a quarter of the memory budget) is the df-pn
-    table of every native search.  ``jobs`` is the threads of every native
-    depth-first search (doc/mate_usage.md「並列の詰み探索」): 1 is the serial
-    search, 0 is ``default_mate_jobs()``; the verdicts do not depend on it.
+    ``jobs`` is the threads of every native search (doc/mate_usage.md
+    「並列の詰み探索」): 1 is the serial search, 0 is ``default_mate_jobs()``;
+    the verdicts do not depend on it.
     """
-    if algorithm not in {"dfs", "dfpn"}:
-        raise ValueError("algorithm must be 'dfs' or 'dfpn'")
     if attacker not in (0, 1):
         raise ValueError("attacker must be 0 or 1")
     if min_depth < 0 or max_depth < min_depth:
@@ -189,11 +181,9 @@ def search_reveal_verified_mate_depths(
     ) or bool(no_take_probe)
     if restricted_probe and include_proof_dag:
         raise ValueError("a restricted probe cannot build a proof DAG")
-    # 0 = from the free memory, fixed once for every depth; df-pn
-    # takes its table out of the same budget (doc/mate_usage.md「探索のメモリ予算」).
-    max_memo_states, dfpn_table_bytes = resolve_search_table_caps(
-        max_memo_states, dfpn_table_bytes, algorithm=algorithm
-    )
+    # 0 = from the free memory, fixed once for every depth
+    # (doc/mate_usage.md「探索のメモリ予算」).
+    max_memo_states = resolve_max_memo_states(max_memo_states)
     started = time.monotonic()
     permanent_certificate = _permanent_no_mate_certificate(game, attacker)
     if permanent_certificate is not None:
@@ -264,8 +254,6 @@ def search_reveal_verified_mate_depths(
             line_transplant=line_transplant,
             no_take_probe=no_take_probe,
             max_memo_states=max_memo_states,
-            algorithm=algorithm,
-            dfpn_table_bytes=dfpn_table_bytes,
             jobs=jobs,
         )
         native_stats = dict(native["stats"])

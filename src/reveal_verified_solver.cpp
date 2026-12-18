@@ -1,6 +1,5 @@
 #include "reveal_verified_solver.h"
 #include "action.h"
-#include "dfpn_mate_solver.h"
 #include "move_generator.h"
 #include "parallel_mate_solver.h"
 #include "perf_counters.h"
@@ -51,10 +50,6 @@ using csplendor::solver_internal::reach_cut_applies;
 using csplendor::solver_internal::score_after_purchase;
 
 class RevealVerifiedSolver::Impl {
-  // df-pn reuses this solver's generation, transitions, keys, cuts and
-  // decided tables (src/dfpn_mate_solver.h).
-  template <typename> friend class csplendor::solver_internal::DfpnSearch;
-
 public:
   Impl(int attacker, int depth, uint64_t max_nodes, double time_limit_seconds,
        std::vector<uint64_t> preferred_attacker_actions, bool include_proof_dag,
@@ -180,9 +175,6 @@ public:
     max_memo_states_ = limit;
   }
   void set_no_take_probe(bool enabled) { no_take_probe_ = enabled; }
-  void set_algorithm(MateSearchAlgorithm algorithm) { algorithm_ = algorithm; }
-  void set_dfpn_table_bytes(size_t bytes) { dfpn_table_bytes_ = bytes; }
-  DfpnSearchStats dfpn_stats() const noexcept { return dfpn_stats_; }
 
   void set_order_hints(std::shared_ptr<const PositionOrderHints> hints,
                        int attacker_restrict_top_k) {
@@ -357,11 +349,6 @@ public:
 
 private:
   ForceStatus search_root(Game &game, bool exact) {
-    dfpn_stats_ = DfpnSearchStats();
-    if (algorithm_ == MateSearchAlgorithm::DFPN)
-      return csplendor::solver_internal::DfpnSearch<Impl>(
-                 *this, dfpn_table_cap_, exact, dfpn_stats_)
-          .solve(game, depth_, exact);
     const unsigned jobs = csplendor::resolve_mate_jobs(jobs_);
     if (jobs > 1 &&
         depth_ >= csplendor::solver_internal::PARALLEL_MATE_MIN_DEPTH)
@@ -371,13 +358,8 @@ private:
   }
 
   Game begin_search(const Game &input, bool clear_memo = true) {
-    // The caps are fixed once per search (doc/mate_usage.md「探索のメモリ予算」);
-    // df-pn takes its table out of the same budget.
-    const csplendor::SearchTableCaps caps = csplendor::resolve_search_table_caps(
-        max_memo_states_, dfpn_table_bytes_,
-        algorithm_ == MateSearchAlgorithm::DFPN);
-    memo_cap_ = caps.max_memo_states;
-    dfpn_table_cap_ = caps.dfpn_table_bytes;
+    // The cap is fixed once per search (doc/mate_usage.md「探索のメモリ予算」).
+    memo_cap_ = csplendor::resolve_max_memo_states(max_memo_states_);
     memo_.set_entry_limit(memo_cap_);
     exact_memo_.set_entry_limit(memo_cap_);
     line_proofs_.set_max_slots(memo_cap_);
@@ -545,8 +527,6 @@ private:
   using DepthStateKeyHash = csplendor::solver_internal::RevealDepthStateKeyHash;
   using ExactDepthStateKey =
       csplendor::solver_internal::RevealExactDepthStateKey;
-  using ExactDepthStateKeyHash =
-      csplendor::solver_internal::RevealExactDepthStateKeyHash;
 
   using DepthPath =
       csplendor::solver_internal::RecursionPath<DepthStateKey,
@@ -941,10 +921,6 @@ private:
   // as available to the defender as gold would be). Proofs found this way are
   // sound; a failure proves nothing.
   bool no_take_probe_ = false;
-  MateSearchAlgorithm algorithm_ = MateSearchAlgorithm::DFS;
-  size_t dfpn_table_bytes_ = 0; // 0 = from the memory budget
-  size_t dfpn_table_cap_ = 0;   // resolved at begin_search()
-  DfpnSearchStats dfpn_stats_;
   // Bounded (src/solver_line_table.h); the cap follows memo_cap_.
   using LineTable = csplendor::solver_internal::LineTable;
   LineTable line_proofs_;
@@ -1363,8 +1339,7 @@ private:
           has_representative_reveal = true;
         }
         if (child == ForceStatus::REFUTED) {
-          // A defender's refutation is represented by the refuting reveal
-          // (as in df-pn, doc/mate_dfpn_cpp_design.md 第 7 節).
+          // A defender's refutation is represented by the refuting reveal.
           if (!attacker_node)
             representative_reveal = reveal_card;
           action_refuted = true;
@@ -3800,18 +3775,6 @@ void RevealVerifiedSolver::set_order_hints(
     std::shared_ptr<const PositionOrderHints> hints,
     int attacker_restrict_top_k) {
   impl_->set_order_hints(std::move(hints), attacker_restrict_top_k);
-}
-
-void RevealVerifiedSolver::set_algorithm(MateSearchAlgorithm algorithm) {
-  impl_->set_algorithm(algorithm);
-}
-
-void RevealVerifiedSolver::set_dfpn_table_bytes(size_t bytes) {
-  impl_->set_dfpn_table_bytes(bytes);
-}
-
-DfpnSearchStats RevealVerifiedSolver::dfpn_stats() const noexcept {
-  return impl_->dfpn_stats();
 }
 
 void RevealVerifiedSolver::clear_exact_cache() { impl_->clear_exact_cache(); }

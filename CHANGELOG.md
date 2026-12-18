@@ -1,5 +1,19 @@
 # 変更履歴 / Changelog
 
+## 未出荷：C++ 版の df-pn を削除（2026-12-18）
+
+- 詰み探索の `algorithm="dfpn"` を削除した（オーナーの判断）。2026-11-07 の計測で深さ3〜4 は DFS の 0.64〜0.87 倍の
+  速さで、手の生成・カットを DFS と共有するので DFS の判定の独立な検査にもならないため。
+- `solve_reveal_verified_mate_cpp` と `search_reveal_verified_mate_depths` の引数 `algorithm`・`dfpn_table_bytes`、
+  統計の `dfpn_*`、`resolve_search_table_caps`（`resolve_max_memo_states` と同じになるため）を削除した。C++ の
+  `RevealVerifiedSolver::set_algorithm`・`set_dfpn_table_bytes`・`dfpn_stats` と `src/dfpn_mate_solver.h` も削除した。
+- DFS の結果（判定・ノード数・主手順）は変わらない。詰み問題集の CLI（`scripts/dfpn_mate_solver.py` など）は名前のまま
+  DFS で動く。
+
+English: the C++ df-pn mate search (`algorithm="dfpn"`, `dfpn_table_bytes`,
+`dfpn_*` stats) and `resolve_search_table_caps` are removed. Use
+`resolve_max_memo_states`. DFS results are unchanged.
+
 ## 未出荷：V3 探索の上限を後から延ばす（2026-12-17）
 
 - `V3SearchSession.extend_budget(slot, num_simulations)` で、始めた探索の上限（合計の回数）を上げ、同じ木を続けて読める。

@@ -946,7 +946,13 @@ def test_root_visit_floor_after_an_extension_adds_to_the_current_visits():
 
 def _final_round_position():
     """Final round with P1 to move: buying a visible card ends the game, so the reveal is terminal."""
-    from tests.test_mate_last_reply_cut import ATTACKER_12_WITH_RESERVED_3, L1_ZERO, L2_THREE_BLUE, RICH, _position
+    from tests.test_mate_last_reply_cut import (
+        ATTACKER_12_WITH_RESERVED_3,
+        L1_ZERO,
+        L2_THREE_BLUE,
+        RICH,
+        _position,
+    )
 
     game = _position(mover=0, p0=ATTACKER_12_WITH_RESERVED_3, p1=dict(points=13, bonuses=RICH),
                      visible=[L1_ZERO, [51, -1, -1, -1], [-1] * 4], decks=[[4, 5, 6, 7], [], []])

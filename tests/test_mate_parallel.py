@@ -140,10 +140,9 @@ def test_parallel_cancellation_from_another_thread():
     assert not raw["proven"]
 
 
-def test_shallow_searches_and_dfpn_run_on_one_thread():
+def test_shallow_searches_run_on_one_thread():
     game = _endgame(13)
     assert _solve(game, 1, 2, jobs=4)["jobs"] == 1
-    assert _solve(game, 1, 3, jobs=4, algorithm="dfpn")["jobs"] == 1
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc/self/task")

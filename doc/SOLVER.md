@@ -42,10 +42,6 @@ SPN を直接渡す場合も `--position` に `position ...` 形式で指定で�
 終了コードは、`Mate` / `NoMate` の確定時が `0`、入力エラーが `1`、上限到達などで `Unknown` の場合が `2` です。
 出力はJSONです。`status` には `Mate`、`NoMate`、`Unknown`、`InvalidInput` のいずれかが入ります。
 
-証明数・反証数で展開先を選ぶ探索（df-pn）は C++ の `solve_reveal_verified_mate_cpp(algorithm="dfpn")` と
-`search_reveal_verified_mate_depths(algorithm="dfpn")` で選べます（[設計](mate_dfpn_cpp_design.md)）。Python 版の
-df-pn（`DFPNMateSolver`、`--max-depth` で動く旧来の既定モード、`--kifu-dfpn`）は 2026-11-07 に削除しました。
-
 ## 証明応手の遅延展開
 
 完全な証明DAGを一括生成せず、表示中のノードだけを展開する場合は

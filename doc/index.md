@@ -21,7 +21,6 @@
 | [AI向け仕様](ai_engine_spec.md) | 貴族選択・終局phase・Actionフィールド |
 | [行動空間V2](action_space_v2.md) / [V3](action_space_v3.md) / [V5](action_space_v5.md) | 4869 / 3133 / 3049枠の意味とエンコード。V5は予約後の返却（`RETURN_GEM`）を別の行動として持つ |
 | [詰み探索ガイド](mate_usage.md) | API、CLI、DAG、問題集生成 |
-| [C++ 版 df-pn の設計](mate_dfpn_cpp_design.md) | `algorithm="dfpn"` の設計、計測、深さ5 への代わりの案（2026-11-07） |
 | [ソルバー仕様](SOLVER.md) | 深さ・証明・Unknown・予算の契約 |
 | [先読みの並列化の設計](parallel_search_design.md) | 対人戦の待ち時間短縮。1 手の時間の内訳、詰み探索の 2 段タスク列＋共有置換表、MCTS は pipeline に委ねる判断、端末（Ryzen・M4・iPhone ブラウザ）ごとの方針、段階の計画と担当（2026-11-08） |
 | [並列MCTS](parallel_mcts_usage.md) | サンプルと実験的APIの制約 |

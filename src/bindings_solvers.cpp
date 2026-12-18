@@ -264,14 +264,6 @@ py::dict proof_dag_to_py_compact(const RevealVerifiedProofDag &dag) {
   return compact;
 }
 
-MateSearchAlgorithm parse_mate_search_algorithm(const std::string &algorithm) {
-  if (algorithm == "dfs")
-    return MateSearchAlgorithm::DFS;
-  if (algorithm == "dfpn")
-    return MateSearchAlgorithm::DFPN;
-  throw std::invalid_argument("algorithm must be 'dfs' or 'dfpn'");
-}
-
 } // namespace
 
 namespace csplendor::python {
@@ -291,18 +283,6 @@ void bind_solvers(py::module_ &m) {
       py::arg("available_bytes") = py::none());
   m.def("resolve_max_memo_states", &csplendor::resolve_max_memo_states,
         py::arg("max_memo_states") = 0, py::arg("memory_budget_bytes") = 0);
-  m.def(
-      "resolve_search_table_caps",
-      [](size_t max_memo_states, size_t dfpn_table_bytes,
-         const std::string &algorithm, uint64_t memory_budget_bytes) {
-        const csplendor::SearchTableCaps caps = csplendor::resolve_search_table_caps(
-            max_memo_states, dfpn_table_bytes,
-            parse_mate_search_algorithm(algorithm) == MateSearchAlgorithm::DFPN,
-            memory_budget_bytes);
-        return py::make_tuple(caps.max_memo_states, caps.dfpn_table_bytes);
-      },
-      py::arg("max_memo_states") = 0, py::arg("dfpn_table_bytes") = 0,
-      py::arg("algorithm") = "dfs", py::arg("memory_budget_bytes") = 0);
   using csplendor::RootMateProbeConfig;
   using csplendor::RootMateProbeResult;
   py::class_<RootMateProbeConfig>(m, "RootMateProbeConfig")
@@ -965,10 +945,7 @@ void bind_solvers(py::module_ &m) {
              &cancellation_token,
          const std::optional<MateOrderHintsHandle> &order_hints,
          bool line_transplant, bool no_take_probe, size_t max_memo_states,
-         const std::string &algorithm, size_t dfpn_table_bytes,
          unsigned jobs) {
-        const MateSearchAlgorithm search_algorithm =
-            parse_mate_search_algorithm(algorithm);
         if (proof_dag_format != "v1" && proof_dag_format != "compact") {
           throw std::invalid_argument(
               "proof_dag_format must be 'v1' or 'compact'");
@@ -989,7 +966,6 @@ void bind_solvers(py::module_ &m) {
         // clone, so cloning only after release permits a Python data race.
         Game input_snapshot = game.clone_light();
         RevealVerifiedSearchResult result;
-        DfpnSearchStats dfpn;
         {
           py::gil_scoped_release release;
           RevealVerifiedSolver solver(attacker, depth, max_nodes,
@@ -1007,14 +983,11 @@ void bind_solvers(py::module_ &m) {
           solver.set_line_transplant(line_transplant);
           solver.set_no_take_probe(no_take_probe);
           solver.set_max_memo_states(max_memo_states);
-          solver.set_algorithm(search_algorithm);
-          solver.set_dfpn_table_bytes(dfpn_table_bytes);
           solver.set_jobs(jobs);
           if (order_hints)
             solver.set_order_hints(order_hints->table,
                                    order_hints->attacker_restrict_top_k);
           result = solver.solve(input_snapshot);
-          dfpn = solver.dfpn_stats();
         }
 
         py::dict stats;
@@ -1047,10 +1020,6 @@ void bind_solvers(py::module_ &m) {
         stats["deck_reserve_candidates"] =
             result.stats.deck_reserve_candidates;
         stats["deck_reserve_branches"] = result.stats.deck_reserve_branches;
-        stats["dfpn_expansions"] = dfpn.expansions;
-        stats["dfpn_table_stores"] = dfpn.table_stores;
-        stats["dfpn_table_replacements"] = dfpn.table_replacements;
-        stats["dfpn_table_bytes"] = dfpn.table_bytes;
         stats["elapsed_ms"] = result.stats.elapsed_ms;
 
         py::list line;
@@ -1098,8 +1067,6 @@ void bind_solvers(py::module_ &m) {
       py::arg("line_transplant") = true,
       py::arg("no_take_probe") = false,
       py::arg("max_memo_states") = 0,
-      py::arg("algorithm") = "dfs",
-      py::arg("dfpn_table_bytes") = 0,
       py::arg("jobs") = 1);
 }
 

@@ -38,7 +38,6 @@ EXPECTED_PUBLIC_EXPORTS = {
     "exact_mate_search", "ExactMateSearchConfig", "ExactMateSearchResult",
     "available_memory_bytes", "default_mate_jobs", "physical_core_count",
     "solver_memory_budget_bytes", "resolve_max_memo_states",
-    "resolve_search_table_caps",
     "NEAR_MATE_FORMAT",
     "search_near_mate",
     "root_mate_probe", "RootMateProbeConfig", "RootMateProbeResult",

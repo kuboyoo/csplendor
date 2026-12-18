@@ -69,8 +69,8 @@ public:
   // 「並列の詰み探索」): 1 (the default) is the serial search; more split the
   // root's moves and the moves below them across threads over shared tables
   // (same verdicts; nodes, statistics and the principal line may differ);
-  // 0 = csplendor::default_mate_jobs(). Depths below 3, df-pn and the other
-  // entry points always run on one thread.
+  // 0 = csplendor::default_mate_jobs(). Depths below 3 and the other entry
+  // points always run on one thread.
   void set_jobs(unsigned jobs);
   // Cap of the transposition tables (flushed and refilled at the cap; the
   // search remains exact). 0 = resolve_max_memo_states() at the start of each
@@ -83,16 +83,6 @@ public:
   void set_order_hints(
       std::shared_ptr<const PositionOrderHints> hints,
                        int attacker_restrict_top_k = 0);
-
-  // Search algorithm of solve() (doc/mate_dfpn_cpp_design.md): the
-  // depth-first search (default) or df-pn over the same AND/OR graph, with a
-  // df-pn table of at most `dfpn_table_bytes` for the undecided nodes.
-  // 0 = resolve_search_table_caps() at the start of each search: a quarter
-  // of the memory budget, the automatic memo cap taking the rest.
-  void set_algorithm(MateSearchAlgorithm algorithm);
-  void set_dfpn_table_bytes(size_t bytes);
-  // The df-pn counters of the last solve() (zero after a depth-first one).
-  DfpnSearchStats dfpn_stats() const noexcept;
 
   RevealVerifiedSearchResult solve(const Game &input);
   // Probabilistic mate within `depth` attacker moves (see NearMateResult).

@@ -1,10 +1,8 @@
 # Splendor 2人戦用「めくれ全称分岐つきDFPN詰み証明探索」設計仕様書
 
 > **実装状況（2026-11-07）**: 本仕様を実装した Python 版 `DFPNMateSolver`（`scripts/dfpn_mate_solver.py`）は削除した。
-> 証明数・反証数の探索は C++ の `solve_reveal_verified_mate_cpp(algorithm="dfpn")` にあり、既定の深さ優先 AND/OR 探索と
-> 同じ AND/OR グラフ（本仕様の深さの数え方・めくれの全称分岐・終局判定、最終手カット・blank 支配カットなど）を探索する
-> （[C++ 版 df-pn の設計](mate_dfpn_cpp_design.md)、[mate_usage.md](mate_usage.md) の「C++ 解決器の探索方式」）。本書は
-> 設計の経緯として残す。
+> 証明数・反証数の探索（C++ の df-pn）は 2026-11-07 に実装・計測し、深さ優先探索より遅かったため 2026-12-18 に
+> 削除した（[mate_usage.md](mate_usage.md) 冒頭の注記）。本書は設計の経緯として残す。
 
 ## 1. 目的
 

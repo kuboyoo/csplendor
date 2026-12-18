@@ -5,13 +5,15 @@
 ### C++ 解決器の探索方式
 
 C++ の解決器（`solve_reveal_verified_mate_cpp`、`exact_mate_search`、`MateSearchSession`、
-`solve_visible_only_winner_cpp`、準詰み）は、既定では深さ制限つきの深さ優先 AND/OR 探索（DFS）です。攻め側の節点は
+`solve_visible_only_winner_cpp`、準詰み）は、深さ制限つきの深さ優先 AND/OR 探索（DFS）です。攻め側の節点は
 1手でも証明できれば証明、守り側の節点とめくれは1つでも反例があれば反証です（めくれを1つも適用できなかった手は、
 空の AND として証明にはせず未決とします。2026-11-08 から。並列探索と同じ。そのような手がある局面では、`jobs=1` の
 結果もそれ以前の版と変わり得ます。ランダム終盤 3,012 ケースでは変化なし）。置換表のキーは
 「局面と残り攻め手数」で、未決着（予算切れ）は保存しません。反復深化は呼び出し側（深さ掃引）が行います。
-`solve_reveal_verified_mate_cpp` と `search_reveal_verified_mate_depths` は `algorithm="dfpn"` で、同じ AND/OR グラフを
-証明数・反証数で展開する df-pn を選べます（下の「df-pn（`algorithm="dfpn"`）」）。Python 版の df-pn は削除しました。
+
+df-pn（証明数・反証数で展開する探索）は C++ で実装して計測した（2026-11-07）。DFS と同じ AND/OR グラフを読み、判定は
+すべて同じだったが、深さ3〜4 で DFS の 0.64〜0.87 倍の速さだった。また手の生成・カットを DFS と共有するので、DFS の
+判定を独立に確かめる手段にもならない。このため 2026-12-18 にオーナーの判断で削除した（Python 版は 2026-11-07 に削除済み）。
 
 深さ（残り攻め手数）は、**攻め側の手番が終わる手**で1減ります。購入して貴族選択待ちや返却待ちに
 入る手は手番の途中なので減らさず、その後の `VISIT_NOBLE` や返却で手番が終わったときに減らします。
@@ -283,46 +285,6 @@ visible-only は従来どおり全手を作る。
 ランダム終盤（seeds 0〜59・2000〜2099・3000〜3099、exact/blank × 攻め側 2 × 深さ 1〜3、3,024 ケース）で判定・主手順・
 ノード数・`memo_hits` は 69bd2fb と同一で、違うのは `legal_moves` だけ（1,168 ケースで減少）。
 
-**df-pn（`algorithm="dfpn"`）**: `solve_reveal_verified_mate_cpp(..., algorithm="dfpn", dfpn_table_bytes=...)` と
-`search_reveal_verified_mate_depths(..., algorithm="dfpn", dfpn_table_bytes=...)` は、上の DFS と同じ AND/OR グラフ（手の生成・絞り込み・
-順序、めくれ、深さ、各カット）を証明数・反証数で展開する（`src/dfpn_mate_solver.h`、[設計](mate_dfpn_cpp_design.md)）。
-既定は `"dfs"` のままで、結果の形と意味は同じ。判定と詰みの証明 DAG は DFS と同じで、詰みの主手順も同じ検証を通る
-（証明手・反証手は探索の順で選ぶので、DFS と違う手になり得る。ランダム終盤 3,012 ケースでは詰み・不詰みとも全て同じ）。
-`MateSearchSession` / `NativeMateSearchSession` と `search_reveal_verified_mate_anytime` は DFS だけで動く（`algorithm` を
-持たない）。
-
-- **めくれ**: 補充の起こる手は「最初の具体めくれ c0、blank の子 B、休眠の残り」を子にする。B は c0 が証明されてから
-  blank の DFS で決着まで探索し、証明されれば残りを省き（blank 支配カット）、そうでなければ残りを起こして具体的に探索する。
-  山札予約は候補札の AND。blank 探索では oracle 手を守り側の手に加える。
-- **深さ**: 鍵は DFS と同じ「局面と残り攻め手数」で、(局面, 残り) のグラフは DAG なので経路の繰り返しの確認は要らない。
-  残り攻め手数 1 以下の節点（攻め側の最終手と、その前の守り側の手）は DFS（`forced_win_with_memo`）で決める。
-- **置換表とメモリ**: 決着した節点は DFS と同じ exact/blank の表（`max_memo_states`、flush）に DFS と同じ項で入れるので、
-  主手順・証明 DAG は DFS のコードがそのまま扱う。未決着の (pn, dn, work) は容量固定の df-pn 表
-  （`dfpn_table_bytes`。4 スロットの組で、満杯なら work 最小を置換）にだけ置き、伸長の一時領域を含めて
-  `dfpn_table_bytes` を超えて割り当てない。既定の 0 は「自動」で、下の「探索のメモリ予算」の予算の 1/4 を df-pn 表に、
-  残りの 3/4 を決着表の件数（`max_memo_states=0` のとき）に割る。
-- **適用の失敗**: 手やめくれを適用できない（規則の不整合）とき、DFS はその手だけを未決にして続けるが、df-pn は探索全体を
-  未決で打ち切る（`unknown_reason` が `"dfpn: a reveal could not be applied"`。DFS の葉の探索が未決を返したときは
-  `"dfpn: undecided depth-first leaf"`、最終ラウンドの展開が未決のときは `"dfpn: undecided final-round node"`）。
-  未決の項は決着表に書かない。
-- **カット**: 終局・最終ラウンドの直接判定・最終ラウンドの展開・最終手カット（直接生成）・reach cut・最終応手カット・
-  blank 支配カット・証明の移植と反復深化の順序は DFS の関数をそのまま呼ぶ。未訪問の兄弟は、探索した兄弟（未決着）の
-  pn・dn の最大値で見積もる。
-- 統計に `dfpn_expansions`、`dfpn_table_stores`、`dfpn_table_replacements`、`dfpn_table_bytes` が加わる（DFS では 0）。
-  df-pn は節点を再訪するたびに手とめくれを作り直すので、`legal_moves`・`blank_cut_attempts`・`deck_reserve_candidates`・
-  `deck_reserve_branches` は再展開の分を含む（`dfpn_expansions` も再展開を数える）。
-
-計測（2026-11-07、1 スレッド、置換表 200万件、DFS との比較。時間比 = DFS / df-pn で、1 より大きいと df-pn が速い）:
-ランダム終盤（seeds 0〜59・2000〜2099・3000〜3099 を点数 7〜13 まで乱数で進めた局面 × 攻め側 2 × exact/blank × 深さ 1〜4、
-深さ4 は 20 秒上限、4,016 ケース）で判定の食い違い 0、未決 0（両方）。詰みのある局面の合計時間は exact 深さ3 が 0.91 → 1.16 秒
-（0.79）、深さ4 が 10.86 → 12.47 秒（0.87）、blank 深さ3 が 0.65、深さ4 が 0.72。その深さで初めて詰む局面（深さ4 で 22 局面）は
-exact 0.84、blank 0.73、不詰みは exact 深さ4 で 0.81、blank 0.64。10 ms 以上かかった深さ4 の詰み 60 局面（exact）のうち
-df-pn が速いのは 5 局面。BENCH の exact は深さ3 が 0.009 → 0.011 秒、深さ4 が 1.14 → 1.57 秒（ともに不詰み）、深さ5 は
-240 秒で両方とも未決（2.95億 / 2.84億ノード）。BENCH の blank 深さ5 は両方とも詰みを証明し、60.2 → 102.8 秒。
-df-pn は DFS の順序（購入優先、証明の移植、反復深化）に近い順で読み、1 節点の費用（守り側の全手の生成、再訪のたびの
-手の生成し直し）の分だけ遅い。したがって既定は DFS のままとする。
-
-
 `scripts/dfpn_mate_solver.py` は、任意局面から player0 または player1 の強制勝利を探索します。
 
 公開カードだけで候補手順を高速探索し、その後に未公開カードのめくれ、相手の全応手、全支払いパターン、局面入力後の山札予約結果を C++ の解決器で検証します（めくれ検証）。めくれ検証では visible-only の最短主手順 prefix を固定して先に厳密検証し、証明できなかった場合は固定範囲を緩め、最後に通常の幅広い検証へ戻ります。
@@ -569,14 +531,10 @@ result = cs.search_reveal_verified_mate_depths(game, attacker=1, min_depth=1, ma
    1 件あたり 256 バイトで割った件数。256 バイトは、厳密と blank の 2 表の定常（2 × 91）、最後の再ハッシュの一時領域
    （C/8）、2 つの移植の表（各 `bit_floor(N)` スロット × 16 バイトと倍化の一時領域）の合計の上界。準詰みの
    `prob_memo_` と visible-only の 3 表も同じ件数で flush する。
-4. **df-pn**（`algorithm="dfpn"`、`resolve_search_table_caps(max_memo_states, dfpn_table_bytes, algorithm, memory_budget_bytes)`）:
-   `dfpn_table_bytes=0` なら予算の 1/4 を df-pn 表のバイト数にし、`max_memo_states=0` の件数は残りの 3/4 から決める。
-   正の値はそのまま使う。
-   DFS では df-pn 表は 0 バイトで、件数は 3 と同じ。
 
 | 呼び出し | 決める場所 |
 |---|---|
-| `search_reveal_verified_mate_depths` / `search_reveal_verified_mate_anytime` | 関数の開始時（全深さで同じ N と df-pn 表のバイト数） |
+| `search_reveal_verified_mate_depths` / `search_reveal_verified_mate_anytime` | 関数の開始時（全深さで同じ N） |
 | `MateSearchSession.search` / `search_anytime` | 呼び出しの開始時 |
 | `near_mate_search` / `search_near_mate`、`exact_mate_search`、`root_mate_probe` | 関数の開始時（設定の `memory_budget_bytes`） |
 | `solve_reveal_verified_mate_cpp` などの1回の探索、`NativeMateSearchSession.search`、`solve_visible_only_winner_cpp` | 探索の開始時 |
@@ -615,7 +573,7 @@ WASM では、JS 側が `navigator.deviceMemory`（GB、丸めた値）などか
   `jobs=0` は `default_mate_jobs()`: 環境変数 `CSPLENDOR_MATE_JOBS` が正の数ならその値、なければ
   clamp(物理コア − 2, 1, 8)（`physical_core_count()`。SMT の論理コアは数えない。Linux は CPU affinity の中の
   (package, core) の組、Windows は `RelationProcessorCore`、macOS は性能コア数で、macOS だけは 2 を引かない）。
-  並列になるのは DFS（`algorithm="dfs"`）で深さ 3 以上の `solve()` だけで、深さ 1・2、df-pn、`MateSearchSession` の
+  並列になるのは深さ 3 以上の `solve()` だけで、深さ 1・2、`MateSearchSession` の
   表の持ち越し（`solve_reusing_exact_cache`）、準詰み、root 分割・frontier は常に 1 スレッド。返り値の `jobs` は
   実際に使ったスレッド数（1 スレッドで走ったら 1）。スレッドは呼び出しの中で作って終わる前に必ず join する。
   WASM（`__EMSCRIPTEN__` で pthreads なし）は `std::thread` を使わずにコンパイルされ、`jobs` は常に 1 になる。

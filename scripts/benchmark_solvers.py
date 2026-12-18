@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeatable R6 benchmark for the native solvers (DFS and df-pn mate search)."""
+"""Repeatable R6 benchmark for the native solvers."""
 
 from __future__ import annotations
 
@@ -23,17 +23,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import csplendor as cs  # noqa: E402
-from scripts.mate_solver import load_game_from_usi_text  # noqa: E402
-
-BENCH_POSITION = (
-    "position bank:W1U3G3R3K0D4 | "
-    "visible:L1[35,33,20,24]L2[46,61,51,66]L3[80,86,87,88] | "
-    "decks:36,23,15 | nobles:[1,10,6] | "
-    "P0:name:Player0;gems:W3U1G1R1K2D0;bonuses:W2U2G1R3K3;points:5;"
-    "nobles:[-,-,-];reserved:[68];bought:[_,_,_,_,_,_,_,_,_,_,_] | "
-    "P1:name:Player1;gems:W0U0G0R0K2D1;bonuses:W3U1G0R0K3;points:8;"
-    "nobles:[-,-,-];reserved:[85,44,43];bought:[_,_,_,_,_,_,_] | 0"
-)
 
 
 def _visible_fixture() -> cs.Game:
@@ -123,21 +112,6 @@ def run_benchmarks(args: argparse.Namespace) -> Dict[str, object]:
             return int(result["stats"]["nodes"])
 
         workloads["reveal_verified"] = (reveal, args.reveal_calls)
-    if args.workload in {"all", "dfpn"}:
-        game = load_game_from_usi_text(BENCH_POSITION)
-
-        def dfpn(game: cs.Game = game) -> int:
-            result = cs.solve_reveal_verified_mate_cpp(
-                game,
-                attacker=0,
-                depth=args.dfpn_depth,
-                exhaustive_attacker_actions=True,
-                exact_reveal_search=True,
-                algorithm="dfpn",
-            )
-            return int(result["stats"]["nodes"])
-
-        workloads["native_dfpn"] = (dfpn, 1)
 
     results = {
         name: _sample(
@@ -158,13 +132,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--workload",
-        choices=("all", "visible", "reveal", "dfpn"),
+        choices=("all", "visible", "reveal"),
         default="all",
     )
     parser.add_argument("--repetitions", type=int, default=3)
     parser.add_argument("--visible-calls", type=int, default=200)
     parser.add_argument("--reveal-calls", type=int, default=20)
-    parser.add_argument("--dfpn-depth", type=int, default=3)
     return parser
 
 

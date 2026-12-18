@@ -110,8 +110,10 @@ def test_reveal_solver_proof_dag_and_action_order_golden():
     # DFS); otherwise unchanged from e3a9874a...006d4a3b.
     # 2026-11-08 (並列の詰み探索) added the payload's "jobs" (1 here);
     # otherwise unchanged from 88ecb241...8d497ba52e.
+    # 2026-12-18 removed the dfpn_* counters with df-pn; otherwise unchanged
+    # from b1f31a58...d0d61beec.
     assert _digest_without_elapsed(result) == (
-        "b1f31a5854141ce8ddc416658a97aa5c24898f428644cefa6a37aadf0d61beec"
+        "4a4781a947fdf35cbb71e947dc298552985c49a450908ced97da84a373c34ed4"
     )
 
 
