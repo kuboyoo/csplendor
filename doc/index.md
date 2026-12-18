@@ -47,4 +47,4 @@
 - [第3次リファクタリング計画（2026-12-18）](refactoring_plan_v3.md) / [第2次計画・完了記録](refactoring_plan_v2.md) / [フェーズ別記録](refactoring_plan/README.md)
 - [ホットスポット高速化のレビューと実施結果（2026-10-04）](speed_review_20261004.md)
 - [性能実験の記録ディレクトリ](performance_experiments/)
-- [先読みの並列化の設計（2026-11-08）](parallel_search_design.md): 詰み探索の 2 段タスク列＋共有置換表の設計。旧 MCTS の節は 2026-12-18 に旧 MCTS を消す前の記録
+- [先読みの並列化の設計（2026-11-08）](parallel_search_design.md): 詰み探索の 2 段タスク列＋共有置換表と、`V3SearchSession` の並列化の設計

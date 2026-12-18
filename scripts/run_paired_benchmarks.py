@@ -110,8 +110,6 @@ _CORRECTNESS_COUNTERS = frozenset(
 )
 _MEASUREMENT_COUNTERS = frozenset(
     {
-        "solver_deck_rollback_captures",
-        "solver_deck_rollback_saved_cards",
         "solver_visible_purchase_refills",
         "solver_visible_purchase_generated",
         "solver_visible_purchase_visited",
@@ -493,7 +491,7 @@ def manifest_mismatches(
     left = _manifest_compatibility_view(baseline)
     right = _manifest_compatibility_view(candidate)
     if build_profile_axis is not None:
-        if build_profile_axis not in {"cpu", "lto", "pgo"}:
+        if build_profile_axis not in {"cpu", "lto"}:
             raise ValueError("unsupported build profile axis")
         for original, view in ((baseline, left), (candidate, right)):
             # Only the explicitly selected build axis may differ. Compiler,
@@ -1858,7 +1856,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     paired_parser.add_argument("--candidate-manifest", type=Path)
     paired_parser.add_argument("--baseline-cmake-cache", type=Path)
     paired_parser.add_argument("--candidate-cmake-cache", type=Path)
-    paired_parser.add_argument("--build-profile-axis", choices=("cpu", "lto", "pgo"),
+    paired_parser.add_argument("--build-profile-axis", choices=("cpu", "lto"),
                                help="Explicit build-profile experiment; all other build gates stay strict")
     paired_parser.add_argument(
         "--rotate-binary-slots",

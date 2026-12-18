@@ -1415,7 +1415,7 @@ private:
     rollout_candidates_.clear();
     const Node &r = root();
     // Best action first (visits, then Q), then further visited decisions
-    // whose semantic group differs, as in MCTS._root_rollout_candidate_ids.
+    // whose semantic group differs.
     std::vector<std::pair<int32_t, uint32_t>> visited;
     for (const Edge &edge : r.edges)
       if (edge.child >= 0 && nodes_[edge.child].visits)

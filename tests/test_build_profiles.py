@@ -16,12 +16,10 @@ runner = importlib.import_module("run_paired_benchmarks")
 @pytest.mark.parametrize('axis,key,value', [
     ('cpu', 'CSPLENDOR_CPU_TARGET', 'native'),
     ('lto', 'CSPLENDOR_ENABLE_LTO', 'ON'),
-    ('pgo', 'CSPLENDOR_PGO_MODE', 'use'),
 ])
 def test_profile_axis_fingerprint_only_ignores_selected_option(tmp_path, axis, key, value):
     cache = tmp_path/'CMakeCache.txt'
     base = {'CSPLENDOR_CPU_TARGET': 'portable', 'CSPLENDOR_ENABLE_LTO': 'OFF',
-            'CSPLENDOR_PGO_MODE': 'none', 'CSPLENDOR_PGO_DIR': '',
             'CMAKE_CXX_FLAGS_RELEASE': '-O3 -DNDEBUG', 'CSPLENDOR_SANITIZER': 'none'}
     def metadata(values):
         cache.write_text(''.join(f'{k}:STRING={v}\n' for k,v in values.items()))
