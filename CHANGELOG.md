@@ -9,6 +9,8 @@ GitHub の実行環境では実行時間が 10〜20% ぶれるので、ぶれな
 - 命令数の新旧比較（`perf-instructions` ジョブ、`scripts/perf_instructions.py`）。比べる元と今の commit を同じジョブで
   ビルドし、cachegrind で V3 探索・詰み探索・ルール・符号化の命令数を比べる。+3% を超えたら警告する（失敗にはしない）。
   2a83cc1 と 881a07a の比較では、ルールの呼び出しが +1.7%、ほかは 0.99〜1.00 倍だった。
+- 毎晩の並列テストのくり返し（`nightly-native-soak`）を `.github/workflows/nightly.yml` に移した。中身と時刻は同じ。
+  push と pull request の CI 一覧に skipped として出なくなる。
 
 ## 未出荷：置き換え済みのものを消す（2026-12-18、第3次計画の段 1）
 

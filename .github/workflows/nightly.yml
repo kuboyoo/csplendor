@@ -1,0 +1,52 @@
+name: nightly
+
+# Repeats the native parallel tests to catch rare thread races. Kept out of
+# ci.yml so push and pull-request runs do not list it as skipped.
+on:
+  schedule:
+    # 03:17 JST. Avoid the top of the hour, when hosted runners are busiest.
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nightly-native-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Record nightly metadata
+        run: |
+          mkdir -p artifacts
+          {
+            echo "revision=${GITHUB_SHA}"
+            echo "plan=native parallel labeled tests x 25 repetitions"
+            uname -a
+            c++ --version
+            cmake --version
+          } | tee artifacts/nightly-metadata.txt
+      - name: Configure native soak tests
+        run: >-
+          cmake -S . -B build/nightly
+          -DCMAKE_BUILD_TYPE=Release
+          -DCSPLENDOR_BUILD_PYTHON_MODULE=OFF
+          -DCSPLENDOR_BUILD_NATIVE_TESTS=ON
+          -DCSPLENDOR_SANITIZER=none
+      - name: Build native soak tests
+        run: cmake --build build/nightly --parallel 2
+      - name: Run repeated native parallel suite
+        run: |
+          set -o pipefail
+          ctest --test-dir build/nightly -L parallel \
+            --output-on-failure --no-tests=error -j1 \
+            --repeat until-fail:25 2>&1 | tee artifacts/nightly-ctest.log
+      - name: Upload nightly diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-native-soak-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
