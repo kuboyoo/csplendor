@@ -78,8 +78,8 @@ Each `Action` object contains:
 ### Purchase Action Generation
 Unlike some engines that simply check "if affordable", `csplendor` generates **every possible way to pay** for a card using Gold.
 This applies when `simple_payment_mode=False` (the Game default). With `True`,
-only one minimum-gold payment is generated per purchase. The HTTP creation API
-defaults to `True`; configure the same mode for the server and both players.
+only one minimum-gold payment is generated per purchase. Configure the same mode
+for both players.
 > [!NOTE]
 > If a player has 3 Gold tokens and needs 1 Red and 1 Blue, the engine generates actions for (1 Gold as Red, 1 Gold as Blue) and other permutations if they exist. AI should treat these as distinct choices to optimize Gold usage.
 

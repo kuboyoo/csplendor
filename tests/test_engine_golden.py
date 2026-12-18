@@ -49,7 +49,7 @@ DIGEST_SEEDS = (1, 2, 3, 4, 5, 6)
 
 
 def _rules_digest():
-    """Legal codes, V5 ids and the 316 features of both observers at every position."""
+    """Legal codes, V5 ids and the 196 canonical features of both observers at every position."""
     digest = hashlib.sha256()
     plies = 0
     for seed in DIGEST_SEEDS:
@@ -65,6 +65,23 @@ def _rules_digest():
                 features = cs.StateEncoder.encode_canonical(game, game.current_player, observer)
                 digest.update(np.asarray(features, dtype=np.float32).tobytes())
     return {"plies": plies, "sha256": digest.hexdigest()}
+
+
+def _model_input_digest():
+    """The 316-dim network input (V3 search leaf layout) for both players at every position."""
+    digest = hashlib.sha256()
+    rows = 0
+    for seed in DIGEST_SEEDS:
+        snapshots = [game.serialize_snapshot() for game in _self_play(seed)]
+        data = np.frombuffer(b"".join(snapshots), dtype=np.uint8)
+        offsets = np.cumsum([0] + [len(s) for s in snapshots]).astype(np.int64)
+        for player in (0, 1):
+            players = np.full(len(snapshots), player, dtype=np.int8)
+            features = cs.StateEncoder.encode_snapshots(data, offsets, players)
+            assert features.shape == (len(snapshots), 316)
+            digest.update(np.ascontiguousarray(features, dtype=np.float32).tobytes())
+            rows += len(snapshots)
+    return {"rows": rows, "sha256": digest.hexdigest()}
 
 
 def _net(features, ids, offsets, slots):
@@ -176,6 +193,7 @@ def _mate_rows():
 def _compute():
     return {
         "rules": _rules_digest(),
+        "model_input": _model_input_digest(),
         "search": {f"{v}-{s}": _search_trace(v, s) for v, s in SEARCH_VARIANTS},
         "mate": _mate_rows(),
     }
@@ -188,6 +206,10 @@ def golden():
 
 def test_rules_and_features_are_unchanged(golden):
     assert _rules_digest() == golden["rules"]
+
+
+def test_model_input_is_unchanged(golden):
+    assert _model_input_digest() == golden["model_input"]
 
 
 # opponent_redeterminization reshuffles the decks with std::shuffle, whose algorithm differs between

@@ -15,7 +15,7 @@ import numpy as np
 
 from csplendor import ActionEncoderV5, Game, StateEncoder
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: V5 workloads only (V1/V2 removed in stage 1)
 
 
 def _revision():
@@ -85,13 +85,15 @@ def compare(baseline_path: Path, candidate_path: Path):
     candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
     if baseline["schema_version"] != candidate["schema_version"]:
         raise ValueError("benchmark schema mismatch")
+    if set(baseline["medians"]) != set(candidate["medians"]):
+        raise ValueError("benchmark workloads differ")
     return {
         "schema_version": SCHEMA_VERSION,
         "baseline": str(baseline_path),
         "candidate": str(candidate_path),
         "candidate_over_baseline": {
             name: candidate["medians"][name] / baseline["medians"][name]
-            for name in sorted(set(baseline["medians"]) & set(candidate["medians"]))
+            for name in sorted(baseline["medians"])
         },
     }
 

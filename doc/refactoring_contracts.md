@@ -99,8 +99,10 @@ tie-breakに使うcanonical fieldとして扱う。
   独立copyである。
 - encoder maskとV3探索が返すNumPy配列は返却後も有効なowning arrayである。
   shape、dtype、後続呼び出しからの独立性を維持する。
-- GILを解放するsolver/V3探索は、解放前にPythonから渡されたmutable inputをsnapshotし、
-  実行中に呼び出し元のmutationを読まない。
+- GILを解放するsolverは、解放前に入力の `Game` を複製し、実行中に呼び出し元の変更を読まない。
+- `V3SearchSession.apply` と `StateEncoder.encode_snapshots` は、渡されたNumPy配列を複製せずにGILを解放して読む
+  （forcecastで型や並びを変換した場合だけ一時配列になる）。呼び出し元は、呼び出しが戻るまで別のスレッドから
+  その配列を書き換えてはならない。
 
 ## 変更時の確認
 

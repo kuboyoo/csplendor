@@ -310,6 +310,7 @@ jobs:
         env:
           TSAN_OPTIONS: halt_on_error=1:history_size=7:exitcode=66
         run: |
+          set -o pipefail
           ctest --test-dir build/thread -L tsan \
             --output-on-failure --no-tests=error -j1 2>&1 \
             | tee artifacts/thread-ctest.log
@@ -319,6 +320,7 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:strict_init_order=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: |
+          set -o pipefail
           ctest --test-dir build/address-undefined \
             --output-on-failure -j1 2>&1 \
             | tee artifacts/address-undefined-ctest.log
@@ -358,6 +360,7 @@ jobs:
         run: cmake --build build/nightly --parallel 2
       - name: Run repeated native parallel suite
         run: |
+          set -o pipefail
           ctest --test-dir build/nightly -L parallel \
             --output-on-failure --no-tests=error -j1 \
             --repeat until-fail:25 2>&1 | tee artifacts/nightly-ctest.log

@@ -18,7 +18,8 @@
 
 ## Overview
 
-ActionEncoderV3 maps every distinct legal Splendor action to a unique integer ID.
+ActionEncoderV3 maps every distinct legal Splendor action outside the return phase to a unique integer ID
+(see the note above).
 Key differences from V2:
 - **PURCHASE actions are indexed by card ID** (0-89) instead of slot position
 - **VISIT_NOBLE actions are indexed by noble ID** (0-11) instead of slot position

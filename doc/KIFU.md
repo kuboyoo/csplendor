@@ -58,8 +58,9 @@
 | `Splendor KIFU v1.1` | 旧形式。山札予約の返却は独立した手、場札予約の返却は `reserve:C10/return:U` の1手で記録する |
 | `Splendor KIFU v1.0` | 旧形式。予約の返却を `reserve:L2/return:W`・`reserve:C10/return:U` の1手で記録する |
 
-csplendorはv1.0・v1.1も読み込める。読み込み時に旧来の1手表記 `reserve:L<n>/return:<C>`・
-`reserve:C<id>/return:<C>`（返却色1文字）を、予約と `return:<C>` の2手に展開する。
+csplendorはv1.0・v1.1も読み込める。`parse_kifu_text` は手を書かれたとおりに返す。再生する側は旧来の1手表記
+`reserve:L<n>/return:<C>`・`reserve:C<id>/return:<C>`（返却色1文字）を `expand_usi_move` で予約と `return:<C>` の
+2手に展開する。
 予約で増えるのは金1枚だけなので、旧形式の返却は常に1文字であり、展開しても局面は変わらない。
 
 ### 3.2 省略可能ヘッダ

@@ -1,3 +1,4 @@
+#include "game_snapshot.h"
 #include "reveal_solver_components.h"
 #include "reveal_verified_solver.h"
 #include "solver_action_filter.h"
@@ -18,6 +19,8 @@
 #include <random>
 #include <set>
 #include <stdexcept>
+#include <string>
+#include <tuple>
 #include <type_traits>
 #include <unordered_map>
 
@@ -1286,6 +1289,47 @@ void test_subset_refutations_do_not_outlive_the_search() {
           "the search after the subset one sees every action");
 }
 
+Game game_from_hex(const char *hex) {
+  std::string bytes;
+  for (const char *p = hex; p[0] && p[1]; p += 2)
+    bytes.push_back(static_cast<char>(std::stoi(std::string(p, 2), nullptr, 16)));
+  return csplendor::snapshot::deserialize(bytes);
+}
+
+// A noble choice ends the turn: the root split must hand its children one
+// attacker move less, for either attacker (moved from the Python binding test
+// removed in stage 1, doc/refactoring_plan_v3.md).
+void test_root_split_noble_choice_ends_the_turn() {
+  // P0 waits to choose a noble (9 + 3 = 12 points); card 71 then wins.
+  const Game p0 = game_from_hex(
+      "4353504c534e5000050005005a000c0001b7ca4404d4b5d4500000000000000000"
+      "0100ff000000000000000000ffffffffffffffff47ffffff000000020702000000"
+      "0000000a04040a0a09ffffff000000000101200000000000000000000000000000"
+      "0102000000030000001a42808f3ddb8ab3");
+  // P1 waits to choose a noble (12 + 3 = 15 points).
+  const Game p1 = game_from_hex(
+      "4353504c534e5000050005005a000c0001b7ca4404d4b5d4500000000001000000"
+      "0100ff000000000000000000ffffffffffffffffffffffff000000020702000000"
+      "000000000000000000000102000000030000000000000000000a04040a0a0cffff"
+      "ff0000000001012000d01352b605545d4f");
+  require(p0.board.waiting_noble && p0.current_player() == 0 &&
+              p1.board.waiting_noble && p1.current_player() == 1,
+          "noble fixtures do not wait for a noble choice");
+  const auto split = [](const Game &game, int attacker, int depth) {
+    RevealVerifiedSolver solver(attacker, depth, 0, 0.0, {}, false, 0, 0,
+                                UINT64_MAX, false, 0, false, true);
+    return solver.split_root(game, 250000);
+  };
+  for (const auto &[game, attacker, depth] :
+       {std::tuple<const Game &, int, int>{p0, 0, 1}, {p0, 0, 2}, {p1, 1, 1}}) {
+    const auto result = split(game, attacker, depth);
+    require(result.complete && !result.edges.empty(), "noble root split is empty");
+    for (const auto &edge : result.edges)
+      require(edge.child_depth == depth - 1,
+              "a noble choice did not end the attacker's turn in the root split");
+  }
+}
+
 int main() {
   try {
     test_public_solver_value_contracts();
@@ -1309,6 +1353,7 @@ int main() {
     test_winning_last_move_codes_match_filtered_legal_codes();
     test_fixed_move_refutations_do_not_outlive_the_search();
     test_subset_refutations_do_not_outlive_the_search();
+    test_root_split_noble_choice_ends_the_turn();
   } catch (const std::exception &exc) {
     std::cerr << exc.what() << '\n';
     return 1;

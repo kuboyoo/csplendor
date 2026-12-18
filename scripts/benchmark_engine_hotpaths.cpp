@@ -4,6 +4,7 @@
 // only the public engine/search facades so the same source can be compiled
 // against a baseline and a candidate tree without benchmark-only game logic.
 #include "action_encoder_v3.h"
+#include "action_encoder_v5.h"
 #include "game.h"
 #include "perf_counters.h"
 #include "reveal_solver_components.h"
@@ -176,7 +177,7 @@ const std::array<const char *, 22> kWorkloads = {
     "state_encoder",    "board_copy_restore",
     "solver_state_key", "solver_tt",
     "visible_solver",
-    "v3_payment_encode", "v3_payment_decode", "v3_action_mask", "v3_selfplay",
+    "v3_payment_encode", "v3_payment_decode", "v3_action_mask", "v5_selfplay",
 };
 
 // exact_reveal is kept separate from the fixed-size array above to make the
@@ -1411,7 +1412,7 @@ Result run_v3_mask(const Arguments &arguments, const Fixture &fixture) {
   return result;
 }
 
-Result run_v3_selfplay(const Arguments &arguments) {
+Result run_v5_selfplay(const Arguments &arguments) {
   auto perform = [&](uint64_t count) {
     Game game(arguments.seed);
     game.simple_payment_mode = arguments.simple_payment_mode;
@@ -1421,16 +1422,16 @@ Result run_v3_selfplay(const Arguments &arguments) {
         game = Game(arguments.seed + ++resets);
         game.simple_payment_mode = arguments.simple_payment_mode;
       }
-      const auto mask = ActionEncoderV3::get_action_mask(game);
+      const auto mask = ActionEncoderV5::get_action_mask(game);
       uint64_t size = 0;
       for (auto legal : mask) size += legal;
-      if (!size) throw std::runtime_error("V3 selfplay has no legal action");
+      if (!size) throw std::runtime_error("V5 selfplay has no legal action");
       uint64_t selected = next_random(random) % size;
       int id = 0;
-      for (; id < ActionEncoderV3::ACTION_SIZE; ++id)
+      for (; id < ActionEncoderV5::ACTION_SIZE; ++id)
         if (mask[id] && selected-- == 0) break;
-      const Action action = ActionEncoderV3::decode_and_match(id, game);
-      if (!game.apply(action, false)) throw std::runtime_error("V3 selfplay apply failed");
+      const Action action = ActionEncoderV5::decode_and_match(id, game);
+      if (!game.apply(action, false)) throw std::runtime_error("V5 selfplay apply failed");
       digest = digest_u64(digest, action.pack());
       digest = digest_u64(digest, game.board.hash());
     }
@@ -2307,8 +2308,8 @@ Result dispatch(const std::string &workload, const Arguments &arguments,
     return run_v3_payment(arguments, workload == "v3_payment_encode");
   if (workload == "v3_action_mask")
     return run_v3_mask(arguments, fixture);
-  if (workload == "v3_selfplay")
-    return run_v3_selfplay(arguments);
+  if (workload == "v5_selfplay")
+    return run_v5_selfplay(arguments);
   if (workload == "board_copy_restore")
     return run_board_copy_restore(arguments, fixture);
   if (workload == "solver_state_key")

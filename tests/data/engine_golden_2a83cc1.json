@@ -1475,6 +1475,10 @@
    "sweep": "mate"
   }
  ],
+ "model_input": {
+  "rows": 1098,
+  "sha256": "aab2bfa9ecd85d678e3cc4260794a16ce0f421c5efaf37ef9a87a251abe5ddc7"
+ },
  "rules": {
   "plies": 549,
   "sha256": "4d4c23fe119c372b7d2891cbc07b46a8b12b608505c8e4cae2564161b15be3c8"

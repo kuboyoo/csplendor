@@ -33,7 +33,6 @@ def test_sdist_manifest_contains_native_build_inputs():
     assert "recursive-include src *.cpp *.h" in manifest
     assert "recursive-include tests *.cpp *.h *.py CMakeLists.txt" in manifest
     assert (PROJECT_ROOT / "src" / "bindings.cpp").is_file()
-    assert (PROJECT_ROOT / "tests" / "support" / "native_test.h").is_file()
 
 
 def test_cpu_target_defaults_to_portable_and_normalizes_explicit_values():

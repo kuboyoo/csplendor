@@ -24,6 +24,20 @@
   lint に `scripts` を加え、その既存の指摘を直した。
 - 資料を今の実態（V5・3049 行動・316 次元・`V3SearchSession`）に合わせ、消したものだけを書いた資料
   （並列 MCTS・MCTS の高速化・行動空間 V2・Web API）を削除した。
+- 第三者チェック（Astra・Neon）の指摘で直したもの:
+  - 旧 MCTS の test と一緒に消えていた、OS によらない乱数（`portable_rng.h`）の固定値と決定化の再現性の検査を、
+    native test `portable_rng_unit` として戻した。
+  - `split_root` で貴族の選択が手番を終えることの検査を native test に移した（Python の束縛と一緒に消えていた）。
+  - golden に、316 次元の入力のダイジェストを足した（2a83cc1 と同じ値）。
+  - CI のサニタイザーと夜間の `ctest | tee` に `set -o pipefail` を付けた。これまで ctest が落ちても成功になっていた
+    （直前の実行では全件通っていたので、隠れた失敗は無かった）。
+  - `benchmark_engine_hotpaths` の `v3_selfplay` は返却フェーズで止まっていたので、V5 の `v5_selfplay` にした。
+  - 符号化 benchmark の記録の版を 2 にし、測る項目が違う記録どうしの比較は誤りにした。
+  - 消し残し（`tests/support/native_test.h`、benchmark の manifest にあった無い CMake option、`usi_kifu` の使われない
+    正規表現・関数・型）を消した。
+  - 資料: KIFU の旧 1 手表記は `parse_kifu_text` では展開しない（再生する側が `expand_usi_move` を呼ぶ）こと、
+    `V3SearchSession.apply` などは NumPy 配列を複製せずに読むこと、V3 探索の `opponent_redeterminization`、
+    V3 の行動空間が返却フェーズを含まないことを正しく書いた。README などに残っていた HTTP API の記述を消した。
 
 English: removed the legacy 48-action MCTS (including shared-tree and
 root-parallel search), the V1/V2 action encoders (`ActionEncoderCpp`,

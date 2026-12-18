@@ -142,7 +142,8 @@ return:<C>
 
 予約の正規形は `reserve:L2` → `return:W`、`reserve:C10` → `return:U` の2手である。csplendorは入力に限り、
 旧来の1手表記 `reserve:L2/return:W`・`reserve:C10/return:U`（返却色はちょうど1文字）を受け付け、2手に展開する
-（`csplendor.api.usi_resolver.expand_usi_move`）。`position ... moves ...` の再生とKIFUの読み込みが展開に対応する。
+（`csplendor.api.usi_resolver.expand_usi_move`）。`position ... moves ...` の再生（`usi_kifu`）は展開する。KIFUの読み込み
+（`parse_kifu_text`）は書かれたとおりの手を返すので、再生する側が `expand_usi_move` で展開する。
 展開せずに `reserve:.../return:...` を合法手照合（`find_legal_action_index_by_usi`）へ渡すと
 `reservation returns are a separate ply` として拒否する。出力は常に正規の2手である。
 

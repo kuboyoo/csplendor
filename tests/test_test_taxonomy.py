@@ -18,7 +18,7 @@ def test_python_test_modules_do_not_use_refactoring_phase_names():
 def test_native_test_targets_identify_their_subsystem():
     cmake = (ROOT / "tests" / "CMakeLists.txt").read_text(encoding="utf-8")
     targets = re.findall(
-        r"csplendor_add_(?:native_test|scheduler_suite)\(\s*([\w-]+)", cmake
+        r"csplendor_add_native_test\(\s*([\w-]+)", cmake
     )
     historical = [target for target in targets if re.search(r"phase\d", target)]
     assert targets

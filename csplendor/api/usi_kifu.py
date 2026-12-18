@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .. import Game, get_card
@@ -11,30 +10,6 @@ from ..gem_colors import GEM_USI_SYMBOLS
 # W=Diamond(White), U=Sapphire(Blue), G=Emerald(Green), R=Ruby(Red), K=Onyx(Black), D=Gold
 GEM_LETTERS: Tuple[str, ...] = tuple(GEM_USI_SYMBOLS)
 LETTER_TO_GEM: Dict[str, int] = {c: i for i, c in enumerate(GEM_LETTERS)}
-
-_MOVE_LINE_RE = re.compile(
-    r"^(\d+)\.\s+P(\d+)\s+(\S+)(?:\s+\[(\d+)\])?(?:\s+#\s*(.*))?$"
-)
-
-
-def _safe_int(v, default: int = 0) -> int:
-    try:
-        return int(v)
-    except Exception:
-        return default
-
-
-@dataclass
-class ParsedUSIMove:
-    kind: str
-    take: Optional[List[int]] = None
-    return_gems: Optional[List[int]] = None
-    card_id: Optional[int] = None
-    deck_level: Optional[int] = None  # 0-based
-    gold_as: Optional[List[int]] = None  # size 5
-    pay_gems: Optional[List[int]] = None  # size 6
-    noble_id: Optional[int] = None
-
 
 def board_to_spn(
     board,
