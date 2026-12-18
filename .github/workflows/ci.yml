@@ -121,6 +121,8 @@ jobs:
           sudo apt-get install -y valgrind
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
+          # build_ext --inplace runs outside pip's isolated build env (pyproject.toml build-system.requires)
+          python -m pip install "setuptools>=68" wheel "pybind11>=2.10" "cmake>=3.13"
       - name: Build head and base extensions in place
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
