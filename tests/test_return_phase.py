@@ -3,16 +3,13 @@
 A reservation (board card or deck) that leaves the mover with eleven tokens is
 followed by a separate RETURN_GEM decision of the same player, made after the
 refilled board card or the drawn card is known.  These tests pin the USI, SPN,
-API, V5 action-space, search-feature and solver contracts of that phase.
+V5 action-space, search-feature and solver contracts of that phase.
 """
 
 import numpy as np
 import pytest
 
 import csplendor as cs
-from csplendor.api.application_errors import InvalidRequest
-from csplendor.api.game_presenter import get_game_state
-from csplendor.api.game_service import GameSessionService
 from csplendor.api.usi_kifu import (
     action_to_usi,
     expand_usi_move,
@@ -151,57 +148,40 @@ def test_spn_infers_the_return_phase_from_the_movers_token_count(kind):
     assert settled.board.pending_decision == 0
 
 
-def test_game_state_schema_exposes_the_pending_decision():
-    state = get_game_state(_return_phase_game())
-    assert state.board.waiting_return is True
-    assert state.board.pending_decision == 1
-    assert state.board.waiting_noble is False
-    assert {a.type for a in state.legal_actions} == {int(cs.ActionType.RETURN_GEM)}
-
-    idle = get_game_state(_ten_token_game())
-    assert idle.board.waiting_return is False
-    assert idle.board.pending_decision == 0
-
-
-def _service_with_ten_tokens():
-    service = GameSessionService({}, {}, id_factory=lambda: "s")
-    session = service.create_game(
-        seed=42,
-        simple_payment_mode=True,
-        player0_name="A",
-        player1_name="B",
-    )
-    game = service.require_game(session)
+def _ten_token_start():
+    game = cs.Game(seed=42)
+    game.simple_payment_mode = True
     player = game.board.players[0]
     player.gems = [2, 2, 2, 2, 2, 0]
     game.board.set_player(0, player)
-    return service, session
+    return game
 
 
-def test_service_records_legacy_shorthand_as_two_canonical_plies():
-    service, session = _service_with_ten_tokens()
-    assert service.require_record(session)["meta"]["Format"] == "Splendor KIFU v1.2"
-    index, canonical, game = service.apply_usi(session, "reserve:L2/return:W")
-    assert canonical == "reserve:L2 return:W"
+def test_legacy_shorthand_resolves_to_two_canonical_plies():
+    game = _ten_token_start()
+    plies = expand_usi_move("reserve:L2/return:W")
+    assert plies == ["reserve:L2", "return:W"]
+    canonical = []
+    for ply in plies:
+        index = find_legal_action_index_by_usi(game, ply)
+        action = game.legal_actions[index]
+        canonical.append(action_to_usi(action, game=game))
+        assert game.apply(action)
+    assert canonical == ["reserve:L2", "return:W"]
     assert index == 0  # return:W is the first of the six return choices
     assert int(game.board.current_player) == 1
-    moves = service.require_record(session)["moves"]
-    assert [move["usi"] for move in moves] == ["reserve:L2", "return:W"]
-    assert [move["player"] for move in moves] == [0, 0]
 
 
-def test_service_rejects_unresolvable_shorthand_without_side_effects():
-    service, session = _service_with_ten_tokens()
-    game = service.require_game(session)
+def test_unresolvable_shorthand_return_is_rejected():
+    game = _ten_token_start()
     player = game.board.players[0]
     player.gems = [3, 3, 2, 2, 0, 0]  # no black token to give back
     game.board.set_player(0, player)
-    before = game.board.hash()
-    with pytest.raises(InvalidRequest, match="no legal return action"):
-        service.apply_usi(session, "reserve:L2/return:K")
-    assert game.board.hash() == before
-    assert not game.board.waiting_return
-    assert service.require_record(session)["moves"] == []
+    reserve, give_back = expand_usi_move("reserve:L2/return:K")
+    assert game.apply(game.legal_actions[find_legal_action_index_by_usi(game, reserve)])
+    assert game.board.waiting_return
+    with pytest.raises(ValueError, match="no legal return action"):
+        find_legal_action_index_by_usi(game, give_back)
 
 
 def test_v5_layout():

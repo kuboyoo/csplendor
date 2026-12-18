@@ -11,8 +11,7 @@ from __future__ import annotations
 import pytest
 
 import csplendor as cs
-from csplendor.api.game_presenter import get_game_state
-from csplendor.api.game_service import GameSessionService
+from csplendor.api.kifu_codec import build_kifu_text, parse_kifu_text
 from csplendor.api.usi_kifu import action_to_usi
 from tests.test_forced_pass import _forced_pass_game
 
@@ -259,22 +258,26 @@ def test_invalid_windows_are_rejected():
 
 
 def test_kifu_result_names_the_draw_reason():
-    service = GameSessionService({}, {}, id_factory=lambda: "s")
-    session = service.create_game(
-        seed=3, simple_payment_mode=True, player0_name="A", player1_name="B"
+    game = _shuffle_game()
+    moves = []
+    for ply in range(PASSIVE_DRAW_PLY):
+        action = _passive(game)
+        moves.append({"player": game.current_player, "usi": action_to_usi(action, game=game)})
+        assert game.apply(action)
+    assert game.winner == -2
+    assert game.board.end_reason == cs.GameEndReason.REPETITION
+    assert game.board.repetition_count == DRAW_COUNT
+
+    text = build_kifu_text(
+        headers={"Format": "Splendor KIFU v1.2", "Players": "2"},
+        position="startpos 2",
+        moves=moves,
+        result="DRAW",
+        result_detail="REPETITION",
     )
-    game = service.require_game(session)
-    shuffled = _shuffle_game()
-    game.board.bank = list(shuffled.board.bank)
-    for index in range(2):
-        game.board.set_player(index, shuffled.board.get_player(index))
-    for _ in range(PASSIVE_DRAW_PLY):
-        service.apply_usi(session, action_to_usi(_passive(game), game=game))
-    assert service.result_from_game(game) == "DRAW"
-    assert service.result_detail_from_game(game) == "REPETITION"
-    assert "\nResult: DRAW REPETITION\n" in service.build_kifu_text(session)
-    board = get_game_state(game).board
-    assert (board.repetition_count, board.end_reason) == (DRAW_COUNT, 3)
+    assert "\nResult: DRAW REPETITION\n" in text
+    parsed = parse_kifu_text(text)
+    assert (parsed["result"], parsed["result_detail"]) == ("DRAW", "REPETITION")
 
 
 def test_long_windows_survive_copies_snapshots_and_undo():

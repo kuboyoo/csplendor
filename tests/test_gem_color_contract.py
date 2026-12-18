@@ -3,7 +3,6 @@ from __future__ import annotations
 import numpy as np
 
 import csplendor
-from csplendor.api.schemas import GemType as ApiGemType
 from csplendor.api.usi_kifu import GEM_LETTERS, action_to_usi, parse_usi_move
 
 CANONICAL_GEMS = (
@@ -21,9 +20,6 @@ def test_native_schema_names_and_symbols_share_the_canonical_order() -> None:
         (name, int(getattr(csplendor.GemType, name)))
         for name, *_ in CANONICAL_GEMS
     ] == [(name, index) for name, index, *_ in CANONICAL_GEMS]
-    assert [(member.name, int(member)) for member in ApiGemType] == [
-        (name, index) for name, index, *_ in CANONICAL_GEMS
-    ]
     assert csplendor.GEM_NAMES == [entry[2] for entry in CANONICAL_GEMS]
     assert csplendor.GEM_SYMBOLS == [entry[3] for entry in CANONICAL_GEMS]
     assert csplendor.GEM_USI_SYMBOLS == [entry[4] for entry in CANONICAL_GEMS]

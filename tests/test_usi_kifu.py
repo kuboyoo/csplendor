@@ -1,7 +1,6 @@
 import pytest
 
 from csplendor import Game
-from csplendor.api.app import _build_replay_from_kifu_text
 from csplendor.api.usi_kifu import (
     action_to_usi,
     build_kifu_text,
@@ -100,11 +99,12 @@ def test_kifu_text_parse_and_replay_round_trip():
     assert len(parsed["moves"]) == len(moves)
     assert parsed["moves"][0]["comment"] == "move-0"
 
-    replay = _build_replay_from_kifu_text(text)
-    assert replay["seed"] == 42
-    assert replay["simple_payment_mode"] is True
-    assert len(replay["states"]) == len(moves) + 1
-    assert [move["usi"] for move in replay["moves"]] == [move["usi"] for move in moves]
+    replay = Game(seed=int(parsed["headers"]["Seed"]))
+    replay.simple_payment_mode = parsed["headers"]["SimplePaymentMode"] == "1"
+    for move in parsed["moves"]:
+        index = find_legal_action_index_by_usi(replay, move["usi"])
+        assert replay.apply(replay.legal_actions[index]) is True
+    assert _state_signature(replay) == _state_signature(game)
 
 
 def test_spn_to_game_round_trips_observable_state_and_unseen_sets():
