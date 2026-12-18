@@ -9,14 +9,19 @@
   `InferenceResult`・`mcts_search`、共有木の並列と root 並列（`mcts_search_parallel_native`・
   `mcts_search_root_parallel_native`・`Parallel*`・`RootParallelSearchResult`）、C++ の `src/mcts*.h`（`mcts_v3.h` を除く）・
   `mcts_parallel_trace.cpp`・`bindings_mcts.cpp`、CMake の `CSPLENDOR_MCTS_LEGACY_TREE_RECORDS`・
-  `CSPLENDOR_BUILD_PARALLEL_BENCHMARK` とその benchmark、旧 MCTS の native test・Python test。木探索は `V3SearchSession` だけになる。
+  `CSPLENDOR_BUILD_PARALLEL_BENCHMARK` とその benchmark、旧 MCTS の native test・Python test、`perf_counters` の並列探索用の
+  カウンタ、`benchmark_engine_hotpaths` の旧 MCTS・V1 の workload（`legacy_mcts`・`shared_tree`・`parallel_scheduler`・
+  `root_parallel`・`action_mask`・`decode_apply`）とその引数。木探索は `V3SearchSession` だけになる。
 - 行動の符号化 V1（48 枠、`ActionEncoderCpp`・Python の `ActionEncoder`）と V2（4869 枠、`ActionEncoderV2`）を削除した。
   `src/action_encoder.h`・`action_encoder_v2.h`、`encoding_schema.h` の `ActionSpaceV1`・`ActionSpaceV2`、
   `csplendor/action_space.py`、`csplendor/features.py`（`StateFeaturizer`。`StateEncoder.encode_numpy` を包むだけだった）も消した。
   V3（V5 の土台）・V5・196 特徴の `StateEncoder` は残す。ルールの検査で V1 を使っていたテストは V5 か合法手の符号へ移した。
-- `solve_reveal_verified_root_split_cpp` を削除した。
+- `solve_reveal_verified_root_split_cpp` を削除した。C++ の `RevealVerifiedSolver::split_root` は native test と benchmark が
+  使うので残す。
 - FastAPI の Web API（`csplendor.api.app` と、その service・store・presenter・replay・schema）、`web` extra、
   `doc/web_api.md` を削除した。`csplendor.api` の USI・SPN・KIFU の codec は残す。
+- CI: 夜間の繰り返しは `parallel` のラベルの native test にした（`stress`・`replay` のラベルは旧 MCTS のものだけだった）。
+  lint に `scripts` を加え、その既存の指摘を直した。
 - 資料を今の実態（V5・3049 行動・316 次元・`V3SearchSession`）に合わせ、消したものだけを書いた資料
   （並列 MCTS・MCTS の高速化・行動空間 V2・Web API）を削除した。
 
