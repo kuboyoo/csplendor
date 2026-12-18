@@ -1,16 +1,15 @@
 # csplendor 概要
 
-最終更新: 2026-08-05
+最終更新: 2026-12-18
 
 `csplendor` は、2人用 Splendor のルール実行と木探索に向けたC++17エンジンである。
-pybind11によるPython API、固定長action space、state feature、逐次/実験的並列MCTS、
-検証solver、FastAPI連携を提供する。
+pybind11によるPython API、固定長action space、state feature、V3探索、詰み探索を提供する。
 
 ## 設計上の重点
 
-- 高速性: 合法手生成、局面copy、action mask、tree edgeをMCTS hot path向けに最適化する。
+- 高速性: 合法手生成、局面copy、action mask、探索の葉の符号化を最適化する。
 - 互換性: 合法手順序、packed action、encoder、feature、snapshot、USI変換をversion付き契約で守る。
-- 再現性: seed、portable RNG、deterministic trace/replay、固定corpusで差分を検証する。
+- 再現性: seed、portable RNG、固定corpus、golden testで差分を検証する。
 - 境界: ルールエンジンは外部AI、学習処理、モデル、GUIを所有しない。
 - 可搬性: portable buildを配布の既定とし、Apple Silicon native buildはローカル専用とする。
 
@@ -18,19 +17,20 @@ pybind11によるPython API、固定長action space、state feature、逐次/実
 
 - `Game`/`Board`/`PlayerState`による局面管理、apply/undo、versioned snapshot。
 - allocation-free emitterによる合法手の列挙、count、packed code、index適用。
-- 48手のV1、4869手のV2、3133手のV3、3049手のV5 action encodingと196要素のstate feature V1。
+- 3049手のV5 action encoding（V3の3133手はその土台）。196要素のstate feature V1と、
+  それを含む316次元のモデル入力。
 - hidden informationのobserver-aware determinization。
-- 安定した逐次MCTSと、experimental opt-inのshared-tree/root-parallel MCTS。
-- visible-only/reveal-verified solverと詰み問題集のtooling。
-- session、KIFU、replayをservice/store境界へ分けたoptional FastAPI application。
+- V5の行動IDの上の多対局探索`V3SearchSession`。
+- visible-only/reveal-verified solver、並列の詰み探索、準詰み、詰み問題集のtooling。
+- USI/SPN/KIFUのcodec（`csplendor.api`）。
 
 ## Repository構成
 
-- `src/`: C++ domain、rules、encoding、MCTS、solver、binding。
-- `csplendor/`: Python公開API、encoding補助、optional Web application。
+- `src/`: C++ domain、rules、encoding、V3探索、solver、binding。
+- `csplendor/`: Python公開API、詰み探索の補助、USI/SPN/KIFU codec。
 - `tests/`: Python契約/property/differential/performance testとnative subsystem test。
 - `scripts/`: benchmark、再現、solver/puzzle CLI。
-- `doc/`: 内部仕様、検証記録、計画。USI仕様そのものは`usi`側を正とする。
+- `doc/`: 内部仕様、検証記録、計画。USI仕様は[USI.md](USI.md)。
 
 Pythonは3.8以上、CMakeは3.13以上、C++17 compilerを前提とする。導入・性能値は
 repository rootの`README.md`、依存方向は[`architecture.md`](architecture.md)、ゲーム契約は

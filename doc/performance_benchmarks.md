@@ -32,7 +32,7 @@ Python（`scripts/benchmark_readme.py`、合法手182件の局面）:
 | `Game.legal_actions` | 1.2万 回/秒 |
 | `ActionEncoderV5.legal_action_ids` | 1.30 µs |
 | `ActionEncoderV5.get_action_mask` | 1.31 µs |
-| `StateFeaturizer.featurize` | 0.29 µs |
+| `StateFeaturizer.featurize`（2026-12-18 に削除。今は `StateEncoder.encode_numpy` で測る） | 0.29 µs |
 | `Game.deserialize_snapshot`（189バイト） | 0.61 µs |
 | `apply_random_action` による自己対戦（200局） | 176万 手/秒 |
 | `V3SearchSession`（64局×400探索、葉batch 32、`num_threads` 1 / 4 / 10） | 14万 / 35万 / 49万 sim/s |
@@ -201,7 +201,7 @@ Ryzen 9 7900X、GCC 13、portable Release。同じhost・seed・tree size・batc
 | determinized / sharded / 4 threads | 294,279 sim/s |
 | determinized / root-parallel / 8 workers | 1,584,560 sim/s |
 
-実モデル推論やGPU転送を含みません。root-parallelと共有treeは探索の構成が異なり、sim/sだけで同時間の棋力を比較できません。出典・比較元・実行条件は [MCTSホットパス高速化](mcts_hotpath_optimizations.md)。
+実モデル推論やGPU転送を含みません。root-parallelと共有treeは探索の構成が異なり、sim/sだけで同時間の棋力を比較できません。この旧 MCTS（48 枠）と並列版は 2026-12-18 に削除し、その高速化の資料も消した（git の履歴に残る）。
 
 ## 手元で確認する
 

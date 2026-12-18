@@ -2,7 +2,7 @@
 
 # csplendor
 
-Splendorの**2人対戦用ルールエンジン**です。C++17の合法手生成・局面更新・探索をPythonから利用できます。AIの学習環境、対局管理、棋譜再生、Webサービスのルール判定に使えます。
+Splendorの**2人対戦用ルールエンジン**です。C++17の合法手生成・局面更新・探索をPythonから利用できます。AIの学習環境、対局管理、棋譜再生、対戦サービスのルール判定に使えます。
 
 このリポジトリはエンジンとPython/API補助を管理します。学習済みモデル、学習実験、ブラウザGUI、対戦サービスの認証・運用基盤は別プロジェクトで実装します。USI仕様は [doc/USI.md](doc/USI.md) にあります。
 
@@ -16,7 +16,7 @@ Splendorの**2人対戦用ルールエンジン**です。C++17の合法手生�
 - [AI向けの特徴量・行動空間・探索](#ai向けの特徴量行動空間探索)
 - [局面保存・非公開情報・棋譜](#局面保存非公開情報棋譜)
 - [USIプロトコル](#usiプロトコル)
-- [Web APIと対戦サービスへの組み込み](#web-apiと対戦サービスへの組み込み)
+- [対戦サービスへの組み込み](#対戦サービスへの組み込み)
 - [テスト・詳細資料](#テスト詳細資料)
 
 ## 必要環境
@@ -27,7 +27,6 @@ Splendorの**2人対戦用ルールエンジン**です。C++17の合法手生�
 | C++ | C++17対応コンパイラ。LinuxはGCC/Clang、macOSはClang、WindowsはMSVC |
 | ビルド | CMake 3.13以上、setuptools 68以上、wheel、pybind11 2.10以上 |
 | 実行時 | NumPy 1.20以上 |
-| Web API（任意） | `[web]` extra: FastAPI、Uvicorn、Pydantic、HTTPX |
 | 開発（任意） | `[dev]` extra: pytest、coverage、Ruffなど |
 
 `pip`はPythonの依存関係とビルド依存を導入します。C++コンパイラは事前に用意してください。ルールエンジン単体にGPUやPyTorchは不要です。
@@ -44,10 +43,10 @@ python -m pip install --upgrade pip
 python -m pip install -e .
 ```
 
-Web APIと開発ツールも使う場合:
+開発ツールも使う場合:
 
 ```bash
-python -m pip install -e '.[dev,web]'
+python -m pip install -e '.[dev]'
 python -c 'import csplendor as cs; print(cs.Game(seed=42).legal_action_count)'
 ```
 
@@ -114,7 +113,7 @@ import csplendor as cs
 game = cs.Game(seed=42)
 game.simple_payment_mode = False
 observer = game.current_player
-features = cs.StateFeaturizer().featurize(game, observer=observer)
+features = cs.StateEncoder.encode_numpy(game, observer=observer)
 mask = cs.ActionEncoderV5.get_action_mask(game)
 assert features.shape == (196,)
 assert mask.shape == (3049,)
@@ -265,25 +264,21 @@ assert len(cs.get_all_nobles()) == 12
 
 | API | サイズ | 用途・契約 |
 |---|---:|---|
-| `StateFeaturizer` / `StateEncoder` | 196 | 状態特徴量V1。推論時は `observer` を明示 |
-| `ActionEncoder` / `ActionEncoderCpp` | 48 | 基本行動。返却・支払いの全選択肢を区別しない。内蔵MCTSの契約 |
-| `ActionEncoderV2` | 4869 | スロット基準。返却・支払い・パスを含む互換用 |
-| `ActionEncoderV3` | 3133 | 購入をカードID、貴族選択を貴族IDで表す。返却フェーズは表現できない |
+| `StateEncoder` | 196 | 状態特徴量V1。推論時は `observer` を明示。公開カード統計・物理席・保留中の判断を足した316次元がモデルの入力（[機械学習連携](doc/ml_integration.md)） |
 | `ActionEncoderV5` | 3049 | 予約の返却を分離し `RETURN_GEM` 6枠を持つ全行動用 |
+| `ActionEncoderV3` | 3133 | V5の土台。購入をカードID、貴族選択を貴族IDで表す。返却フェーズは表現できない |
 
-新しい全行動policyにはV5を使います。**内蔵C++ MCTSのpolicyは48枠固定**で、V3/V5をそのまま渡すことはできません（48枠は返却フェーズ中だけslot 0..5を返却色に再利用）。V2/V3/V5のマスクは終局時に全ゼロです。48枠にはパスがないため、MCTSのrootが `requires_forced_pass` なら先に `apply_forced_pass()` を呼びます。
+全行動policyにはV5を使います。V3/V5のマスクは終局時に全ゼロです。旧V1（48枠）・V2（4869枠）は2026-12-18に削除しました。
 
-V3の区分は、異色取得 `0..839`、同色取得 `840..979`、公開予約 `980..1063`、山札予約 `1064..1084`、購入 `1085..3119`、貴族 `3120..3131`、パス `3132` です。V5はV3の公開予約を返却なしの `980..991`、山札予約を `992..994` に畳み、購入 `995..3029`（V3 ID − 90）、貴族 `3030..3041`、返却 `3042..3047`、パス `3048` です。旧V4（3121枠）は削除し、移行の手段は提供しません。詳細は [V2](doc/action_space_v2.md) / [V3](doc/action_space_v3.md) / [V5](doc/action_space_v5.md)。モデルと一緒にschema version・fingerprint・支払いモードを保存してください。
+V3の区分は、異色取得 `0..839`、同色取得 `840..979`、公開予約 `980..1063`、山札予約 `1064..1084`、購入 `1085..3119`、貴族 `3120..3131`、パス `3132` です。V5はV3の公開予約を返却なしの `980..991`、山札予約を `992..994` に畳み、購入 `995..3029`（V3 ID − 90）、貴族 `3030..3041`、返却 `3042..3047`、パス `3048` です。旧V4（3121枠）は削除し、移行の手段は提供しません。詳細は [V5](doc/action_space_v5.md) / [V3](doc/action_space_v3.md)。モデルと一緒にschema version・fingerprint・支払いモードを保存してください。
 
 `StateEncoder.encode_canonical(game, player, observer)` はプレイヤー視点を入れ替えます。`observer` の既定値 `-1` は完全情報なので、対戦AIには観測者 `0` / `1` を明示します。未知カード集合や将来の公開確率には `Board.observable_card_pool()` と `StateEncoder.encode_public_card_statistics()` を利用できます。
 
-### MCTS
+### 木探索（V3SearchSession）
 
-全支払い・返却分岐を扱う多対局探索 `V3SearchSession`（行動IDはV5の3,049 ID）は
-[V3探索の設計](doc/mcts_v3.md) を参照してください。48枠の内蔵MCTSとは別実装です。
+木探索は全支払い・返却分岐を扱う多対局探索 `V3SearchSession`（行動IDはV5の3,049 ID）だけです。
+[V3探索の設計](doc/mcts_v3.md) を参照してください。
 `V3SearchConfig.num_threads`（既定1）を2以上にすると、対局単位で `collect()` / `apply()` を並列に処理します。結果はスレッド数によらず同一です。
-
-逐次 `MCTS` に加え、共有tree・root-parallelのnative APIがあります。複数threadのAPIは実験的機能で、Python evaluator callbackは直列に呼ばれます。実モデルの推論時間を含めてthread数・batch sizeを評価してください。[並列MCTSのコード例と制約](doc/parallel_mcts_usage.md)、[実装状況](doc/parallel_search_plan/implementation_status.md) に詳細があります。
 
 ### 詰み探索
 
@@ -354,45 +349,28 @@ print(game_to_spn(game))
 
 `action_to_usi(action, game=game)` は購入の支払枚数を `/pay:...` で出力します。これはcsplendorの互換拡張で、USI仕様の `/gold:` 表記とは区別します。相手が拡張を扱わない場合は `game` 引数なしで出力してください。SPNの `?C<id>` や追加棋譜メタデータも含め、[互換性テスト](tests/test_usi_protocol_compatibility.py) と相手実装を照合して接続します。
 
-## Web APIと対戦サービスへの組み込み
+## 対戦サービスへの組み込み
 
-### APIを起動する
-
-```bash
-python -m pip install -e '.[web]'
-python -m uvicorn csplendor.api:app --host 127.0.0.1 --port 8000
-```
-
-OpenAPIは `http://127.0.0.1:8000/docs` です。
-
-| 操作 | エンドポイント |
-|---|---|
-| 対局作成 | `POST /game?seed=42&simple_payment_mode=false` |
-| 状態取得 | `GET /game/{session_id}` |
-| 添字で着手 | `POST /game/{session_id}/action?action_idx=0` |
-| USIで着手 | `POST /game/{session_id}/action_usi`、JSON `{"usi_move":"take:WUG"}` |
-| 戻す | `POST /game/{session_id}/undo` |
-
-`action_idx` は直前の状態の `legal_actions` 内の添字です。保存用IDやV3のIDとして使わないでください。AIの着手選択は提供しないため、AIは呼出し側で動かして着手を送ります。詳細は [Web API](doc/web_api.md)。
+csplendorはHTTPのサーバーを持ちません（FastAPIのWeb APIは2026-12-18に削除）。対戦サービスはライブラリとして `Game` を使い、着手の受け渡しには [USI](#usiプロトコル) のcodecを使います。
 
 ### 対戦サービス側で担当すること
 
-現在のAPIはローカル開発・組み込み用です。セッションはプロセス内メモリに保存され、再起動時の復元や複数worker間の共有は実装していません。さらに状態レスポンスは伏せ予約の実カードIDを含み、観測者別の秘匿処理をしていません。
+`Game` の局面は伏せ予約の実カードIDと山札順を含みます。観測者別の秘匿処理はサービス側で行います。
 
 対戦サービスでは次の境界を設けます。
 
 1. **対局管理**: サーバーが唯一の正規局面を保持。ルール・支払いモード・engine/schema版を対局単位で固定する。
 2. **観測データ**: プレイヤー・観戦者別に伏せ予約と山札を隠す。各AIにはその視点の局面だけを送る。
-3. **着手受付**: 参加者・手番・局面versionを照合し、対局単位の排他処理で二重送信や古い `action_idx` を防ぐ。`Game.apply()` で合法性を再検証する。
+3. **着手受付**: 参加者・手番・局面versionを照合し、対局単位の排他処理で二重送信や古い局面への着手を防ぐ。`Game.apply()` で合法性を再検証する。
 4. **AI実行**: 別worker/processで時間・CPU・メモリを管理。USIの `stop`、応答不能・不正手・切断時の勝敗規定を対局サーバー側で定める。
 5. **保存・配信**: snapshotと着手ログを永続化し、観測者別イベントを配信。認証、対戦組み合わせ、レーティング、持ち時間、再接続はサービス側で実装する。
 
-内蔵探索のtimeoutは協調的で、ブロックしたPython evaluatorを強制停止しません。サービスの締切はプロセス境界でも管理してください。旧pickle replay APIは管理者が配置した信頼済みデータ向けで、ユーザーの棋譜アップロードには使いません。
+内蔵探索のtimeoutは協調的です。サービスの締切はプロセス境界でも管理してください。
 
 ## テスト・詳細資料
 
 ```bash
-python -m pip install -e '.[dev,web]'
+python -m pip install -e '.[dev]'
 python -m pytest
 python -m py_compile csplendor/*.py
 # 性能テストは明示指定（通常のpytestでは除外）
@@ -408,7 +386,7 @@ python -m pytest -m performance
 | [カード・貴族カタログ](doc/card_catalog.md) | 全IDの色・点数・コスト |
 | [速度ベンチマーク](doc/performance_benchmarks.md) | 測定条件・対象版・原記録 |
 | [機械学習連携](doc/ml_integration.md) | 特徴量・行動マスク |
-| [詰み探索](doc/mate_usage.md) / [並列MCTS](doc/parallel_mcts_usage.md) | コード例と探索の制約 |
+| [詰み探索](doc/mate_usage.md) / [V3探索](doc/mcts_v3.md) | コード例と探索の制約 |
 | [開発アーキテクチャ](doc/architecture.md) | C++・Pythonの責務と依存関係 |
 | [検証履歴](doc/release_validation.md) | 過去のリリース・リファクタリング記録 |
 

@@ -1,6 +1,6 @@
 # エンジン内部仕様
 
-最終更新: 2026-10-05
+最終更新: 2026-12-18
 
 この文書は現在実装の主要なゲーム・探索契約を要約する。数値契約の機械可読な定義は
 `src/encoding_schema.h`と[`refactoring_contracts.json`](refactoring_contracts.json)である。
@@ -92,7 +92,7 @@ player別の返却フェーズsaltをexact/observable hashの両方に含める�
   空は「区間が現在局面から始まる」（初期配置、区間を切る手の直後、エディタでの編集後）を表す。
 - `Board.repetition_count` は現在局面が区間に現れた回数（1以上）。4で千日手。
 - 判定は手の適用（`apply` / `apply_trusted`、ソルバーのoracle手も同じ）の中で行う。そのため
-  探索（MCTS）・詰みソルバー（厳密な詰み探索、準詰み）・Python・WASMのすべてが同じ終局を見る。
+  探索（V3探索）・詰みソルバー（厳密な詰み探索、準詰み）・Python・WASMのすべてが同じ終局を見る。
 - 手番終了で最終ラウンドの勝敗が確定した場合はそれを優先し、両者パスの判定も千日手より優先する
   （両者パスで終わる `PASS` は `STALEMATE`）。
 - 区間は局面の未来を決めるので、厳密hash・観測hash（多重集合として、順序は含めない）、snapshot、
@@ -118,7 +118,7 @@ token上限を超える取得では必要な返却組合せを、購入では色
 editor状態で2048件を超えた場合に先頭2048件を保持する挙動まで互換契約である。
 
 `Game.simple_payment_mode=True` は購入時だけGold最小使用の1通りに限定する。
-`False` は全支払いを生成する。Gameの既定値はFalse、HTTP `POST /game` の既定値はTrue。
+`False` は全支払いを生成する。Gameの既定値はFalse。
 返却パターンは簡易支払いでも複数残る。通常対局では `blank_refill_mode=False` を使う。
 `Game(seed=0)` も固定seedであり、ランダム初期化を要求する特別値ではない。
 
@@ -130,30 +130,24 @@ hot pathであり、不正入力の結果を保証しない。solver向け低レ
 
 | Schema | version | size | 用途 |
 |---|---:|---:|---|
-| action V1 | 1 | 48 | base action。逐次MCTSとlegacy MLの固定契約。返却フェーズではslot 0..5を返却色に再利用 |
-| action V2 | 2 | 4869 | slotと支払/返却を含む互換API |
-| action V3 | 3 | 3133 | card/noble IDと支払/返却を含むAPI。返却フェーズは表現不可 |
+| action V3 | 3 | 3133 | card/noble IDと支払/返却を含むAPI。V5の土台。返却フェーズは表現不可 |
 | action V5 | 5 | 3049 | 予約の返却を分離し`RETURN_GEM` 6枠を持つ全行動policy用。[仕様](action_space_v5.md) |
-| state feature V1 | 1 | 196 | bank、players、visible、deck count、nobles、手番 |
+| state feature V1 | 1 | 196 | bank、players、visible、deck count、nobles、手番。316次元のモデル入力の先頭 |
 
 schemaのversion、offset、fingerprint、宝石順はC++ descriptorで定義し、Python wrapperも
 同じ値を公開する。既存schemaの意味は変更せず、変更が必要なら新versionを追加する。
+旧action V1（48）・V2（4869）は2026-12-18に削除した。
 
-## MCTSとhidden information
+## 探索とhidden information
 
-逐次`MCTS`は安定した公開経路で、内部orchestrationもV1の48 actionを使用する。
-determinization有効時はobserverから見えないdeck順と相手のhidden reserved cardを
-seed付きでrandomizeし、observable domainのtree keyを使う。
-
-共有tree throughput、deterministic epoch、独立tree root-parallelはexperimental opt-inである。
-既定の`num_threads=1`はworker queueを作らないserial pathで、複数threadは既定化していない。
-deterministic epochは決定順のtrace/replay oracleであり、parallel completion reorderを
-再現するmodeではない。timeoutはcallback境界で観測するsoft deadlineである。
+木探索は`V3SearchSession`（[V3探索](mcts_v3.md)）だけである。V5の行動IDを使い、
+determinizationではrootのobserverから見えない山札順と相手の伏せ予約をseed付きで
+引き直す。結果はスレッド数によらず同じである。
 
 ## Solver
 
 visible-only solverは見えている局面だけを対象とする。reveal-verified solverはhidden outcomeを
 列挙し、oracle metadataとproof DAGを構築する。両者は共通value typeと通常rule primitiveを
-利用するが、探索順、memo key、proof semanticsはMCTSや`Game`へ混ぜない。C++の
-reveal-verified headerと並列MCTS headerはexperimental分類を維持する。
+利用するが、探索順、memo key、proof semanticsはV3探索や`Game`へ混ぜない。C++の
+reveal-verified headerはexperimental分類を維持する。
 予約後の返却は予約手の一部として扱い、詰み深さを消費しない。

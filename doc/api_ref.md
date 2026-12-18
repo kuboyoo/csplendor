@@ -15,8 +15,7 @@ The main class for controlling game state.
 ### Properties
 - `board`: Returns the `Board` object.
 - `simple_payment_mode`: `False` (Game default) enumerates all valid payments;
-  `True` selects the minimum-gold payment per purchase. The HTTP creation API
-  defaults to `True`, so set the mode explicitly when integrating clients.
+  `True` selects the minimum-gold payment per purchase.
 - `blank_refill_mode`: Analysis-only blank refill; leave `False` for normal play.
 - `legal_actions`: Returns a list of all currently legal `Action` objects.
 - `legal_action_codes`: Compact `Action.pack()` values in legal-action order.
@@ -160,7 +159,8 @@ Represents a game move.
 
 ## V5 action encoder helpers
 
-`ActionEncoderV5` (3049 ids) is the full-action policy space. Reservations
+`ActionEncoderV5` (3049 ids) is the full-action policy space. The V1 (48 ids)
+and V2 (4869 ids) encoders were removed on 2026-12-18. Reservations
 (visible: 12 ids, deck: 3 ids) carry no return; the return is a 6-slot
 `RETURN_GEM` section. See [Action space V5](action_space_v5.md). The former
 `ActionEncoderV4` (3121 ids) was removed without migration helpers.
@@ -185,8 +185,10 @@ V3 cannot represent `RETURN_GEM`: during the return phase its mask is empty and
   forced `PASS` id 3132 and `-1` for an action the encoder cannot represent), but
   produced by one native enumeration without creating Python `Action` objects.
 
-## Native V3 search (`V3SearchSession`, experimental)
+## Native V3 search (`V3SearchSession`)
 
+`V3SearchSession` is the only tree search in csplendor (the former 48-action
+`MCTS` and its parallel variants were removed on 2026-12-18).
 `V3SearchConfig` fields are documented in [V3 multi-game search](mcts_v3.md).
 The session works on V5 action ids. `V3SearchConfig.pending_decision_features`
 (default `True`) appends two pending-decision features after the seat feature:
@@ -215,13 +217,12 @@ against the remaining budget.
 
 - `StateEncoder.encode(game, observer=-1) -> list[float]`: The existing list API is unchanged.
 - `StateEncoder.encode_numpy(game, observer=-1) -> numpy.ndarray`: Returns an independent,
-  owning, writable, C-contiguous `float32` array of shape `(196,)`.
-- `StateFeaturizer.featurize(game, observer=-1) -> numpy.ndarray`: Uses `encode_numpy`
-  directly, without an intermediate Python list.
+  owning, writable, C-contiguous `float32` array of shape `(196,)` (the base features of the
+  316-dim model input).
 
 The feature schema, numerical operations, and observer rules are identical to `encode`.
 Use observer 0 or 1 to hide the opponent's private reservation identities; -1 requests full information.
 Changing a returned array never changes the game or another result. Retained arrays remain valid
-after subsequent calls, game mutation/destruction, and MCTS searches. The GIL stays held.
+after subsequent calls, game mutation/destruction, and searches. The GIL stays held.
 No caller-owned output buffer is accepted, so there is no partial-write or capacity contract to manage.
 Existing invalid-argument/card exceptions remain; an unsuccessful call does not modify earlier arrays.

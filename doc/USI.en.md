@@ -144,8 +144,7 @@ return:<C>
 The canonical form of a reservation is two moves: `reserve:L2` → `return:W`, or `reserve:C10` → `return:U`.
 For input only, csplendor also accepts the old one-move form `reserve:L2/return:W` and `reserve:C10/return:U`
 (exactly one return colour) and expands it into two moves (`csplendor.api.usi_resolver.expand_usi_move`).
-Replaying `position ... moves ...`, loading KIFU, `GameSessionService.apply_usi` and the Web API
-`POST /game/{id}/action_usi` all expand it. Passing `reserve:.../return:...` to legal move matching
+Replaying `position ... moves ...` and loading KIFU expand it. Passing `reserve:.../return:...` to legal move matching
 (`find_legal_action_index_by_usi`) without expanding it is rejected with `reservation returns are a separate ply`.
 Output is always the canonical two moves.
 

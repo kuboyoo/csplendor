@@ -13,6 +13,8 @@
 > `encode` は `-1` を返す。全行動policyには [ActionEncoderV5](action_space_v5.md)（3049枠）を使う。
 > V3の予約枠のうち、現行ルールで合法になるのは返却なしの場札予約12枠（`980 + slot * 7`）と
 > 山札予約3枠（`1064 + level * 7`）だけである。
+>
+> **Note (2026-12-18)**: 比較対象のV2（4869枠）とV1（48枠）は削除した。以下のV2との比較は設計の経緯として残す。
 
 ## Overview
 
@@ -242,9 +244,7 @@ action_id = 3132
 ```
 
 `PASS` is a real forced rule action (`ActionType.PASS`), not a terminal-state
-sentinel. Terminal masks are all zero. The fixed 48-slot MCTS policy omits this
-forced transition: callers apply it before a root search and search resolves
-passes reached below the root automatically.
+sentinel. Terminal masks are all zero.
 
 ## Python Helpers
 

@@ -1,6 +1,6 @@
 # リファクタリング互換性契約
 
-この文書は、第2次リファクタリング中に維持する API、状態、不変条件、所有権の
+この文書は、リファクタリング中に維持する API、状態、不変条件、所有権の
 基準である。機械可読な分類は
 [`refactoring_contracts.json`](refactoring_contracts.json) を正とし、CI で実装との
 一致を検査する。分類は安定性を表すものであり、`experimental` も現在の
@@ -10,13 +10,14 @@
 
 - `public`: 既存名、import path、引数、default、返却型、例外型を維持する。
 - `experimental`: 公開は維持するが、文書化した移行期間を設ければ将来変更できる。
-  現時点では並列 MCTS と reveal-verified solver の C++ header が該当する。
+  現時点では `V3SearchSession`、詰み探索まわりの Python 名と、reveal-verified solver・
+  根の詰みの見張り・準詰み・厳密な詰み探索の C++ header が該当する。
 - `internal`: top-level Python API へ昇格させない。C++ header は同一リポジトリ内で
   利用できるが、外部互換性を保証しない。
 
-`GemType`、`ActionType`、`Action::pack()`、48/V2/V3/V5 action ID、196 feature、
+`GemType`、`ActionType`、`Action::pack()`、V3/V5 action ID、196 feature（316 次元のモデル入力の先頭）、
 snapshot version は分類によらず数値契約である。変更する場合は新しい version として追加し、
-既存 version の意味を書き換えない。開発中のため旧 version は移行手順なしで削除してよい（例: V4 → V5）。
+既存 version の意味を書き換えない。開発中のため旧 version は移行手順なしで削除してよい（例: V4 → V5、2026-12-18 の V1・V2 の削除）。
 
 ## 状態プロファイルと不変条件
 
@@ -96,9 +97,9 @@ tie-breakに使うcanonical fieldとして扱う。
   `Board.set_player()` で明示的に書き戻す。
 - `Game.clone()` はundo historyを含む独立copy、`clone_light()` はhistoryを除いた
   独立copyである。
-- encoder maskとMCTS callbackへ渡すNumPy配列は返却後も有効なowning arrayである。
+- encoder maskとV3探索が返すNumPy配列は返却後も有効なowning arrayである。
   shape、dtype、後続呼び出しからの独立性を維持する。
-- GILを解放するsolver/MCTSは、解放前にPythonから渡されたmutable inputをsnapshotし、
+- GILを解放するsolver/V3探索は、解放前にPythonから渡されたmutable inputをsnapshotし、
   実行中に呼び出し元のmutationを読まない。
 
 ## 変更時の確認

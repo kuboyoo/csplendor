@@ -23,7 +23,7 @@
 
 公開カード・貴族・予約・既知購入cardのスロットまたは格納順はrule上の意味を持たないため、
 ID順にcanonicalizeする。USI/SPNで`bought:[_,...]`と表される購入cardは、
-総購入枚数から既知ID数を引いた未知購入枚数として保持する。相手の伏せ予約と物理山札は、現在のMCTSと同じく
+総購入枚数から既知ID数を引いた未知購入枚数として保持する。相手の伏せ予約と物理山札は、V3探索の決定化と同じく
 `observable_card_pool()`の集合として表す。従ってobserver-perspective
 determinizationでhidden allocationだけを変更してもbytesは変わらない。
 

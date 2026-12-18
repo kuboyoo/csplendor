@@ -17,23 +17,19 @@
 
 | 資料 | 内容 |
 |---|---|
-| [機械学習連携](ml_integration.md) | 196特徴、observer、行動マスク、schema |
+| [機械学習連携](ml_integration.md) | 316次元の入力（196特徴＋公開カード統計など）、observer、V5行動マスク、schema |
 | [AI向け仕様](ai_engine_spec.md) | 貴族選択・終局phase・Actionフィールド |
-| [行動空間V2](action_space_v2.md) / [V3](action_space_v3.md) / [V5](action_space_v5.md) | 4869 / 3133 / 3049枠の意味とエンコード。V5は予約後の返却（`RETURN_GEM`）を別の行動として持つ |
+| [行動空間V5](action_space_v5.md) / [V3](action_space_v3.md) | 3049 / 3133枠の意味とエンコード。V5は予約後の返却（`RETURN_GEM`）を別の行動として持つ。V3はV5の土台 |
 | [詰み探索ガイド](mate_usage.md) | API、CLI、DAG、問題集生成 |
 | [ソルバー仕様](SOLVER.md) | 深さ・証明・Unknown・予算の契約 |
-| [先読みの並列化の設計](parallel_search_design.md) | 対人戦の待ち時間短縮。1 手の時間の内訳、詰み探索の 2 段タスク列＋共有置換表、MCTS は pipeline に委ねる判断、端末（Ryzen・M4・iPhone ブラウザ）ごとの方針、段階の計画と担当（2026-11-08） |
-| [並列MCTS](parallel_mcts_usage.md) | サンプルと実験的APIの制約 |
-| [V3多対局探索](mcts_v3.md) | V5の3,049行動上のPUCT。多対局の葉バッチ、決定化、サンプル型chance、対局単位のマルチスレッド |
-| [並列探索の実装状況](parallel_search_plan/implementation_status.md) | 対応済み機能・残る検証 |
+| [V3多対局探索](mcts_v3.md) | 唯一の木探索。V5の3,049行動上のPUCT。多対局の葉バッチ、決定化、サンプル型chance、対局単位のマルチスレッド |
 | [速度ベンチマーク](performance_benchmarks.md) | 測定値、条件、対象commit、再現手順 |
 
 ## 対戦サービス・外部AIを接続する
 
 | 資料 | 内容 |
 |---|---|
-| [READMEのサービス連携](../README.md#web-apiと対戦サービスへの組み込み) | 正規局面、秘匿情報、時間・排他・永続化の分担 |
-| [Web API](web_api.md) | HTTPルート、支払いモード、状態レスポンス |
+| [READMEのサービス連携](../README.md#対戦サービスへの組み込み) | 正規局面、秘匿情報、時間・排他・永続化の分担 |
 | [USIプロトコル仕様](USI.md)（[English](USI.en.md)） | Universal Splendor Protocol。コマンド、SPN、着手記法の仕様 |
 | [棋譜](KIFU.md) | 棋譜の保存・再生形式 |
 
@@ -49,7 +45,6 @@
 
 - [リリース検証](release_validation.md)
 - [第3次リファクタリング計画（2026-12-18）](refactoring_plan_v3.md) / [第2次計画・完了記録](refactoring_plan_v2.md) / [フェーズ別記録](refactoring_plan/README.md)
-- [MCTS高速化](mcts_hotpath_optimizations.md)
 - [ホットスポット高速化のレビューと実施結果（2026-10-04）](speed_review_20261004.md)
 - [性能実験の記録ディレクトリ](performance_experiments/)
-- [並列探索の設計・検証記録](parallel_search_plan/README.md)
+- [先読みの並列化の設計（2026-11-08）](parallel_search_design.md): 詰み探索の 2 段タスク列＋共有置換表の設計。旧 MCTS の節は 2026-12-18 に旧 MCTS を消す前の記録

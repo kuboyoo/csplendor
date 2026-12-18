@@ -1,5 +1,31 @@
 # 変更履歴 / Changelog
 
+## 未出荷：置き換え済みのものを消す（2026-12-18、第3次計画の段 1）
+
+挙動は変えない（`tests/test_engine_golden.py` のビット一致層は同じ）。使う側（dlsplendor・splendorgui・bgasplendor など）は
+どれも使っていないことを確かめた。移行の手段は用意しない。
+
+- 旧 MCTS（48 枠・196 特徴の探索）を削除した。Python の `MCTS`・`MCTSConfig`・`MCTSNode`・`LeafRequest`・
+  `InferenceResult`・`mcts_search`、共有木の並列と root 並列（`mcts_search_parallel_native`・
+  `mcts_search_root_parallel_native`・`Parallel*`・`RootParallelSearchResult`）、C++ の `src/mcts*.h`（`mcts_v3.h` を除く）・
+  `mcts_parallel_trace.cpp`・`bindings_mcts.cpp`、CMake の `CSPLENDOR_MCTS_LEGACY_TREE_RECORDS`・
+  `CSPLENDOR_BUILD_PARALLEL_BENCHMARK` とその benchmark、旧 MCTS の native test・Python test。木探索は `V3SearchSession` だけになる。
+- 行動の符号化 V1（48 枠、`ActionEncoderCpp`・Python の `ActionEncoder`）と V2（4869 枠、`ActionEncoderV2`）を削除した。
+  `src/action_encoder.h`・`action_encoder_v2.h`、`encoding_schema.h` の `ActionSpaceV1`・`ActionSpaceV2`、
+  `csplendor/action_space.py`、`csplendor/features.py`（`StateFeaturizer`。`StateEncoder.encode_numpy` を包むだけだった）も消した。
+  V3（V5 の土台）・V5・196 特徴の `StateEncoder` は残す。ルールの検査で V1 を使っていたテストは V5 か合法手の符号へ移した。
+- `solve_reveal_verified_root_split_cpp` を削除した。
+- FastAPI の Web API（`csplendor.api.app` と、その service・store・presenter・replay・schema）、`web` extra、
+  `doc/web_api.md` を削除した。`csplendor.api` の USI・SPN・KIFU の codec は残す。
+- 資料を今の実態（V5・3049 行動・316 次元・`V3SearchSession`）に合わせ、消したものだけを書いた資料
+  （並列 MCTS・MCTS の高速化・行動空間 V2・Web API）を削除した。
+
+English: removed the legacy 48-action MCTS (including shared-tree and
+root-parallel search), the V1/V2 action encoders (`ActionEncoderCpp`,
+`ActionEncoder`, `ActionEncoderV2`, `StateFeaturizer`),
+`solve_reveal_verified_root_split_cpp` and the FastAPI web API. Behaviour of
+the kept engine is unchanged; `V3SearchSession` is the only tree search.
+
 ## 未出荷：詰み探索の判定の誤りを直す（2026-12-18）
 
 第3次リファクタリング計画 §4 の 1〜3 と、その後の別のレビューで見つかった攻め側の手の固定の誤り。

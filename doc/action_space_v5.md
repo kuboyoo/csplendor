@@ -80,8 +80,7 @@ action_id = 3042 + color
 | エンコーダ | 返却フェーズ |
 |---|---|
 | `ActionEncoderV5` | `RETURN_GEM` 6枠で表現する |
-| `ActionEncoderV3` / `ActionEncoderV2` | 表現できない。マスクは空、`encode` は `-1`。予約は返却なしの枠だけを使う |
-| `ActionEncoderCpp`（48枠） | 貴族選択と同様に枠を再利用し、slot `0..5` を返却色に割り当てる |
+| `ActionEncoderV3` | 表現できない。マスクは空、`encode` は `-1`。予約は返却なしの枠だけを使う |
 
 ## Python Helpers
 
