@@ -17,12 +17,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-import csplendor as cs
-from csplendor.api.usi_kifu import now_iso
-from scripts import dfpn_output as _dfpn_output
-from scripts.dfpn_cli import main as _dfpn_cli_main
-from scripts.dfpn_types import RevealVerifiedStats, SearchLimitExceeded
-from scripts.mate_solver import (
+import csplendor as cs  # noqa: E402
+from csplendor.api.usi_kifu import now_iso  # noqa: E402
+from scripts import dfpn_output as _dfpn_output  # noqa: E402
+from scripts.dfpn_cli import main as _dfpn_cli_main  # noqa: E402
+from scripts.dfpn_types import RevealVerifiedStats, SearchLimitExceeded  # noqa: E402
+from scripts.mate_solver import (  # noqa: E402
     INVALID_INPUT,
     MATE,
     NO_MATE,

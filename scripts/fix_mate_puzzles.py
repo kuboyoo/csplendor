@@ -2,23 +2,25 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass
 import json
-from pathlib import Path
 import shutil
 import sys
 import tempfile
 import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, Optional, Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from csplendor.api.usi_kifu import game_to_spn, now_iso, spn_to_game
-
-from scripts.dfpn_mate_solver import principal_line_to_kifu_text, solve_reveal_verified_mate
-from scripts.mate_solver import MATE, SolverOptions
+from csplendor.api.usi_kifu import game_to_spn, now_iso, spn_to_game  # noqa: E402
+from scripts.dfpn_mate_solver import (  # noqa: E402
+    principal_line_to_kifu_text,
+    solve_reveal_verified_mate,
+)
+from scripts.mate_solver import MATE, SolverOptions  # noqa: E402
 
 
 @dataclass

@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
 import json
 import os
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -17,7 +17,6 @@ from csplendor.api.usi_kifu import (
     position_to_game,
     spn_to_game,
 )
-
 
 MATE = "Mate"
 NO_MATE = "NoMate"

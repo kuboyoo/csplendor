@@ -15,10 +15,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-import csplendor as cs
-from csplendor.api.usi_kifu import game_to_spn
-from scripts import puzzle_validation as _puzzle_validation
-from scripts.dfpn_mate_solver import (
+import csplendor as cs  # noqa: E402
+from csplendor.api.usi_kifu import game_to_spn  # noqa: E402
+from scripts import puzzle_validation as _puzzle_validation  # noqa: E402
+from scripts.dfpn_mate_solver import (  # noqa: E402
     PLAYER0_WIN,
     PLAYER1_WIN,
     solve_reveal_verified_mate,
@@ -26,13 +26,16 @@ from scripts.dfpn_mate_solver import (
     strategy_dag_max_children,
     strategy_dag_node_count,
 )
-from scripts.mate_solver import MATE, SearchResult, SolverOptions
-from scripts.puzzle_candidates import (
+from scripts.mate_solver import MATE, SearchResult, SolverOptions  # noqa: E402
+from scripts.puzzle_candidates import (  # noqa: E402
     generate_candidate_position,
     generate_candidate_positions,
 )
-from scripts.puzzle_engine_adapter import PuzzlePlayer, RandomPurchasePlayer
-from scripts.puzzle_persistence import save_puzzle as _persist_puzzle
+from scripts.puzzle_engine_adapter import (  # noqa: E402
+    PuzzlePlayer,
+    RandomPurchasePlayer,
+)
+from scripts.puzzle_persistence import save_puzzle as _persist_puzzle  # noqa: E402
 
 _COMPAT_COMPONENT_EXPORTS = (
     PuzzlePlayer,

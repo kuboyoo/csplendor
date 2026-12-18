@@ -34,7 +34,7 @@ jobs:
         run: python -m compileall -q csplendor
       - name: Lint Python
         run: |
-          python -m ruff check --target-version py38 --select E4,E7,E9,F,W,I csplendor tests
+          python -m ruff check --target-version py38 --select E4,E7,E9,F,W,I csplendor tests scripts
           python -m ruff check --target-version py38 --select S csplendor
       - name: Test
         if: matrix.python-version != '3.12'
@@ -342,7 +342,7 @@ jobs:
           mkdir -p artifacts
           {
             echo "revision=${GITHUB_SHA}"
-            echo "plan=native stress/replay labeled tests x 25 repetitions"
+            echo "plan=native parallel labeled tests x 25 repetitions"
             uname -a
             c++ --version
             cmake --version
@@ -356,10 +356,10 @@ jobs:
           -DCSPLENDOR_SANITIZER=none
       - name: Build native soak tests
         run: cmake --build build/nightly --parallel 2
-      - name: Run repeated native stress/replay suite
+      - name: Run repeated native parallel suite
         run: |
-          ctest --test-dir build/nightly -L "stress|replay" \
-            --output-on-failure -j1 \
+          ctest --test-dir build/nightly -L parallel \
+            --output-on-failure --no-tests=error -j1 \
             --repeat until-fail:25 2>&1 | tee artifacts/nightly-ctest.log
       - name: Upload nightly diagnostics
         if: always()

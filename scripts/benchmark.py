@@ -1,23 +1,26 @@
-import csplendor as cs
-import time
 import random
+import time
+
+import csplendor as cs
+
 
 def benchmark_legal_actions(iterations=10000):
     game = cs.Game(seed=42)
-    
+
     # Generate some random states by playing a few moves
     for _ in range(20):
         actions = game.legal_actions
-        if not actions: break
+        if not actions:
+            break
         game.apply(random.choice(actions))
-    
+
     print(f"Benchmarking legal_actions() over {iterations} iterations on a mid-game state...")
-    
+
     start_time = time.time()
     for _ in range(iterations):
         _ = game.legal_actions
     end_time = time.time()
-    
+
     duration = end_time - start_time
     ips = iterations / duration
     print(f"Total time: {duration:.4f}s")
