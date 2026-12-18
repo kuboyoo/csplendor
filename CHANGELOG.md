@@ -1,5 +1,19 @@
 # 変更履歴 / Changelog
 
+## 未出荷：詰み探索の判定の誤りを直す（2026-12-18）
+
+第3次リファクタリング計画 §4 の 1〜3。`tests/test_mate_brute_force.py` の総当たり（通常の遷移）と突き合わせた。
+
+- 守り側の最終応手カットは、千日手の判定区間に 3 回出た局面があるときは使わない。守り側が 4 回目で引き分けにできる局面を
+  PROVEN にしていた。
+- 攻め側の手が固定された節点（根の `required_root_action`、候補手順の strict prefix）では、最終ラウンドの直接判定と全手の
+  展開を使わない。固定した手で勝てなくても別の手で勝てれば PROVEN を返していた。
+- 証明 DAG の最終ラウンドの要約節点が、返却待ちに入る手で作成を中断していた。返却と続く貴族選択を終局までたどる。
+
+English: three mate-search verdict fixes. The defender's last-reply cut no
+longer proves a node whose repetition window holds a position three times; a
+final-round root honours `required_root_action` (and strict preferred
+prefixes); the final-round proof DAG follows a pending token return.
 ## 未出荷：V3 探索の不具合を直す（2026-12-18）
 
 - めくれの列挙で全部のめくれが終局（または再利用した木で評価済み）だった探索は、評価の行を作らないのに 1 行と数えて

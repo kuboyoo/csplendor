@@ -1158,8 +1158,13 @@ private:
     }
     // Final-round nodes decided by the direct rule skip the hash and the
     // table (doc/mate_usage.md「最終ラウンドの直接判定の前置き」): the rule
-    // costs a few comparisons, an entry costs more than deciding again.
-    if (can_resolve_final_round(game)) {
+    // costs a few comparisons, an entry costs more than deciding again. The
+    // final-round rules look at every move, so a node whose attacker moves
+    // are fixed is expanded as usual.
+    const bool final_round_rules =
+        can_resolve_final_round(game) &&
+        !attacker_moves_fixed(game, depth, path.empty());
+    if (final_round_rules) {
       ForceStatus direct = ForceStatus::UNKNOWN;
       if (resolve_final_round_direct(game, direct, exact_refinement)) {
         ++stats_.final_round_direct_resolutions;
@@ -1194,7 +1199,7 @@ private:
       decided = ForceStatus::UNKNOWN;
       return true;
     }
-    if (can_resolve_final_round(game)) {
+    if (final_round_rules) {
       const MemoEntry resolved =
           resolve_final_round<MemoEntry>(game, exact_refinement);
       store_entry(memo, key, resolved);
@@ -1489,11 +1494,13 @@ private:
 
   // Defender's last-reply cut (doc/mate_usage.md「守り側の最終応手カット」):
   // the defender is to move outside the final round with no pending decision
-  // and the attacker has one move left after the reply.
+  // and the attacker has one move left after the reply. The cut applies no
+  // reply, so it is not used when a reply may draw by repetition.
   bool last_reply_cut_applies(const Game &game, int depth) const {
     return depth == 1 && game.current_player() != attacker_ &&
            !game.board.final_round && !game.board.waiting_noble &&
-           !game.board.waiting_return;
+           !game.board.waiting_return &&
+           !game.board.repetition_draw_within_reach();
   }
 
   bool attacker_wins_after_any_reply(const Game &game,
@@ -2475,6 +2482,24 @@ private:
     return apply_oracle_action_with_mutator<false>(game, ordered);
   }
 
+  size_t strict_preferred_prefix() const {
+    return strict_preferred_attacker_actions_
+               ? preferred_attacker_actions_.size()
+               : strict_preferred_attacker_prefix_;
+  }
+
+  // Whether the caller fixed the attacker's moves at this node (the required
+  // root action, or the strict preferred prefix): the verdict is then about
+  // those moves only.
+  bool attacker_moves_fixed(const Game &game, int depth, bool is_root) const {
+    if (game.current_player() != attacker_)
+      return false;
+    if (is_root && required_root_action_ != UINT64_MAX)
+      return true;
+    const int index = depth_ - depth;
+    return index >= 0 && static_cast<size_t>(index) < strict_preferred_prefix();
+  }
+
   std::vector<OrderedAction>
   forced_attacker_actions(const Game &game,
                           const std::vector<OrderedAction> &actions, int depth,
@@ -2487,9 +2512,7 @@ private:
                    });
       return required;
     }
-    const size_t strict_prefix = strict_preferred_attacker_actions_
-                                     ? preferred_attacker_actions_.size()
-                                     : strict_preferred_attacker_prefix_;
+    const size_t strict_prefix = strict_preferred_prefix();
     if (strict_prefix > 0) {
       const int index = depth_ - depth;
       if (index >= 0 && static_cast<size_t>(index) < strict_prefix) {
@@ -3410,8 +3433,11 @@ private:
     return id;
   }
 
-  std::pair<size_t, bool> build_final_round_noble_proof_node(Game &game,
-                                                             int depth) {
+  // The remaining decisions of the last final-round turn (a token return,
+  // then possibly a noble choice) followed to the end of the game, as
+  // resolve_final_round_pending decides them.
+  std::pair<size_t, bool> build_final_round_pending_proof_node(Game &game,
+                                                               int depth) {
     const size_t id = proof_builder_.node_count();
     proof_builder_.append_node(make_proof_node(id, game, depth));
     const int current_player = game.current_player();
@@ -3423,13 +3449,19 @@ private:
       rollback.mark_mutated();
       if (!apply_action_code_tracked(game, ordered.code))
         continue;
-      if (!game.is_game_over()) {
-        throw ProofDagBuildAborted(
-            "final round noble choice did not reach terminal state");
+      const int next_depth = child_depth(depth, current_player, game);
+      size_t child = 0;
+      bool child_proven = false;
+      if (has_pending_decision(game)) {
+        std::tie(child, child_proven) =
+            build_final_round_pending_proof_node(game, next_depth);
+      } else {
+        if (!game.is_game_over())
+          throw ProofDagBuildAborted(
+              "final round decision did not reach terminal state");
+        child_proven = game.winner() == attacker_;
+        child = build_proof_node(game, next_depth);
       }
-      const bool child_proven = game.winner() == attacker_;
-      const size_t child =
-          build_proof_node(game, child_depth(depth, current_player, game));
       if (current_player == attacker_) {
         if (!child_proven)
           continue;
@@ -3461,9 +3493,9 @@ private:
           for_each_proof_outcome(game, ordered, [&](int reveal) {
             size_t child = 0;
             bool child_proven = false;
-            if (game.board.waiting_noble) {
+            if (has_pending_decision(game)) {
               std::tie(child, child_proven) =
-                  build_final_round_noble_proof_node(game, depth);
+                  build_final_round_pending_proof_node(game, depth);
             } else {
               if (!game.is_game_over())
                 throw ProofDagBuildAborted(
@@ -3502,7 +3534,8 @@ private:
     const size_t id = proof_builder_.node_count();
     proof_node_ids_[key] = id;
     proof_builder_.append_node(make_proof_node(id, game, depth));
-    if (can_resolve_final_round(game)) {
+    if (can_resolve_final_round(game) &&
+        !attacker_moves_fixed(game, depth, id == 0)) {
       // Decided by the direct rule before the table: no entry to look up.
       ForceStatus direct = ForceStatus::UNKNOWN;
       if (resolve_final_round_direct(game, direct, false)) {

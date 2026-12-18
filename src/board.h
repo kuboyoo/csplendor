@@ -529,6 +529,20 @@ public:
         std::count(repetition_keys.begin(), repetition_keys.end(), key));
   }
 
+  // Whether some position of the window occurred REPETITION_DRAW_COUNT - 1
+  // times, so that a token-only move may complete the drawing occurrence.
+  // A window shorter than that answers without counting.
+  bool repetition_draw_within_reach() const noexcept {
+    constexpr std::ptrdiff_t needed = REPETITION_DRAW_COUNT - 1;
+    if (static_cast<std::ptrdiff_t>(repetition_keys.size()) < needed)
+      return false;
+    for (const uint64_t key : repetition_keys)
+      if (std::count(repetition_keys.begin(), repetition_keys.end(), key) >=
+          needed)
+        return true;
+    return false;
+  }
+
   std::string to_string() const {
     std::stringstream ss;
     ss << "Turn " << turn << ", Player " << (int)current_player << "'s turn"
