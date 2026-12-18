@@ -525,12 +525,12 @@ result = cs.search_reveal_verified_mate_depths(game, attacker=1, min_depth=1, ma
   最も金を使わない支払いだけを試します（攻め側が銀行を使わない前提では、金を手元に残す支払いが他の
   支払いを支配するため）。見つかった詰みは正しい証明、失敗は不詰みの証明になりません
   （`exhaustive_attacker_actions=True` と併用すると拒否、深さ掃引では `restricted_probe` 扱い）。
-- **制限つき探索と置換表**: 攻め手を削る設定（`no_take_probe=True`、`attacker_restrict_top_k > 0` の
-  順序表、`required_root_action`、候補手順の prefix 固定）の下での反証は不詰みの証明ではありません。
+- **制限つき探索と置換表**: 攻め手を削る設定（`exhaustive_attacker_actions=False` の候補の絞り込み、`no_take_probe=True`、
+  `attacker_restrict_top_k > 0` の順序表、`required_root_action`、候補手順の prefix 固定）の下での反証は不詰みの証明ではありません。
   反証はその探索の中でだけ使います。探索をまたいで置換表を持ち越す `NativeMateSearchSession` で攻め手を
   削れるのは `no_take_probe` と `attacker_restrict_top_k` だけで（`required_root_action` と prefix 固定は
   毎回解除される）、これらを使った探索が終わった時点で反証を表から除き、証明だけを残します。C++ の
-  `RevealVerifiedSolver::solve` も、これらと `required_root_action`・prefix 固定のどれかを使ったときは、終わった時点で
+  `RevealVerifiedSolver::solve` も、これらと候補の絞り込み・`required_root_action`・prefix 固定のどれかを使ったときは、終わった時点で
   厳密表の反証を除きます（2026-12-18 から。同じ解決器で続けて `solve_reusing_exact_cache` を呼ぶと、以前は固定の下の
   反証を読んでいた）。したがって制限つきの探索の後に全手の探索をしても、詰みを見逃しません。
 - **置換表の上限（`max_memo_states=N`）**: 表が N 件に達すると空にして詰め直します（結果は厳密のまま、

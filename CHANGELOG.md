@@ -21,6 +21,8 @@
   - C++ の `RevealVerifiedSolver::solve` は、攻め手を固定・制限した探索のあと厳密表の反証を除く。同じ解決器で続けて
     `solve_reusing_exact_cache` を呼ぶと、固定の下の反証を読んでいた（Python からは届かない）。
 
+- C++ の `RevealVerifiedSolver::solve` は、`exhaustive_attacker_actions=False`（攻め手の候補の絞り込み）の探索でも、
+  終わった時点で厳密表の反証を除く（同じ解決器の `solve_reusing_exact_cache` に絞った探索の反証が残っていた）。
 English: mate-search verdict fixes. The defender's last-reply cut no longer
 proves a node whose repetition window holds a position three times; a
 final-round root honours `required_root_action` (and strict preferred

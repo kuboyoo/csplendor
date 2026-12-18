@@ -1241,6 +1241,51 @@ void test_fixed_move_refutations_do_not_outlive_the_search() {
           "the search after the fixed one is not restricted");
 }
 
+// A solve() over a subset of attacker actions (exhaustive_attacker_actions
+// off: six takes, three reservations) refutes only that subset, so a later
+// search reusing the exact table must not read its refutations. P0 (12
+// points, red bonus 4, reserved card 51) mates in two only through a move
+// outside the subset (Astra's counterexample, 2026-12-18).
+void test_subset_refutations_do_not_outlive_the_search() {
+  Game game(0);
+  Board &board = game.board.begin_editor_mutation();
+  board.bank = {4, 4, 4, 4, 4, 5};
+  for (int level = 0; level < 3; ++level)
+    for (int slot = 0; slot < Board::CARDS_PER_LEVEL; ++slot)
+      board.visible[level][slot] = -1;
+  for (int slot = 0; slot < 4; ++slot)
+    board.visible[0][slot] = static_cast<int8_t>(slot);
+  board.visible[2][0] = 89;
+  for (auto &deck : board.decks)
+    deck.clear();
+  board.decks[0].push_back(4);
+  board.decks[0].push_back(5);
+  board.nobles.clear();
+  board.current_player = 0;
+  board.turn = 0;
+  for (auto &player : board.players) {
+    player.points = 0;
+    player.bonuses = {0, 0, 0, 0, 0};
+    player.gems = {0, 0, 0, 0, 0, 0};
+    player.reserved_count = 0;
+    player.sync_packed();
+  }
+  board.players[0].points = 12;
+  board.players[0].bonuses = {0, 0, 0, 4, 0};
+  board.players[0].reserved[0] = 51;
+  board.players[0].reserved_is_hidden[0] = false;
+  board.players[0].reserved_count = 1;
+  board.players[0].sync_packed();
+  RevealVerifiedSolver all(0, 2, 0, 0.0, {}, false, 100000, 500000, UINT64_MAX,
+                           false, 0, true, true);
+  require(all.solve(game).proven, "every attacker action: mate in two");
+  RevealVerifiedSolver subset(0, 2, 0, 0.0, {}, false, 100000, 500000,
+                              UINT64_MAX, false, 0, false, true);
+  require(!subset.solve(game).proven, "the subset misses the mate");
+  require(subset.solve_reusing_exact_cache(game, 2, 0, 0.0).proven,
+          "the search after the subset one sees every action");
+}
+
 int main() {
   try {
     test_public_solver_value_contracts();
@@ -1263,6 +1308,7 @@ int main() {
     test_proof_dag_builder_owns_limits();
     test_winning_last_move_codes_match_filtered_legal_codes();
     test_fixed_move_refutations_do_not_outlive_the_search();
+    test_subset_refutations_do_not_outlive_the_search();
   } catch (const std::exception &exc) {
     std::cerr << exc.what() << '\n';
     return 1;

@@ -179,12 +179,14 @@ public:
 
   void clear_exact_cache() { exact_memo_.clear(); }
 
-  // A search that drops or fixes attacker actions (no-take probe, top-k
-  // hints, the required root action, the strict prefix) proves soundly but
-  // refutes only its restricted game. Its refutations must not outlive the
-  // search in the exact table a later search on this solver reuses.
+  // A search that drops or fixes attacker actions (a subset without
+  // exhaustive_attacker_actions, no-take probe, top-k hints, the required
+  // root action, the strict prefix) proves soundly but refutes only its
+  // restricted game. Its refutations must not outlive the search in the exact
+  // table a later search on this solver reuses.
   bool restricted_attacker_actions() const {
-    return no_take_probe_ || (order_hints_ && hint_restrict_top_k_ > 0) ||
+    return !exhaustive_attacker_actions_ || no_take_probe_ ||
+           (order_hints_ && hint_restrict_top_k_ > 0) ||
            required_root_action_ != UINT64_MAX ||
            strict_preferred_prefix() > 0;
   }
