@@ -942,3 +942,84 @@ def test_root_visit_floor_after_an_extension_adds_to_the_current_visits():
     assert session.simulations(0) == 200
     assert session.root_visits(0)[action] >= before.get(action, 0) + 60
     assert session.root_visit_floor_allocated(0) == {action: 60}
+
+
+def _final_round_position():
+    """Final round with P1 to move: buying a visible card ends the game, so the reveal is terminal."""
+    from tests.test_mate_last_reply_cut import ATTACKER_12_WITH_RESERVED_3, L1_ZERO, L2_THREE_BLUE, RICH, _position
+
+    game = _position(mover=0, p0=ATTACKER_12_WITH_RESERVED_3, p1=dict(points=13, bonuses=RICH),
+                     visible=[L1_ZERO, [51, -1, -1, -1], [-1] * 4], decks=[[4, 5, 6, 7], [], []])
+    buy = next(a for a in game.legal_actions if a.type == cs.ActionType.PURCHASE and a.card_id == L2_THREE_BLUE)
+    assert game.apply(buy, True)
+    assert game.board.final_round and game.current_player == 1
+    return game
+
+
+@pytest.mark.parametrize("leaf_batch_size", [1, 8])
+def test_collect_returns_an_empty_batch_only_when_the_search_is_done(leaf_batch_size):
+    """Enumerated reveals that all end the game produce no row; the search must go on in the same collect."""
+    config = cs.V3SearchConfig()
+    config.num_simulations = 64
+    config.leaf_batch_size = leaf_batch_size
+    config.chance_enumeration_depth = 1
+    session = cs.V3SearchSession(config)
+    session.add_game(_final_round_position(), 1, seed=1)
+    drive(session)  # stops at the first empty batch, as dlsplendor and the site do
+    assert session.all_done() and session.simulations(0) == 64
+
+
+def test_root_visit_floor_leaves_the_first_evaluation_of_a_new_tree():
+    game = cs.Game(seed=101)
+    legal = np.flatnonzero(cs.ActionEncoderV5.get_action_mask(game)).tolist()
+    for budget in (1, 5):
+        config = cs.V3SearchConfig()
+        config.num_simulations = budget
+        session = cs.V3SearchSession(config)
+        session.add_game(game, game.current_player, seed=2)
+        with pytest.raises(ValueError):
+            session.set_root_visit_floor(0, [legal[0]], [budget])  # the root's evaluation takes one
+        session.set_root_visit_floor(0, [legal[0]], [budget - 1])
+        drive(session)
+        assert session.root_visits(0).get(legal[0], 0) >= budget - 1
+
+
+def test_root_visit_floor_rejects_actions_that_are_not_legal_at_the_root():
+    game = cs.Game(seed=101)
+    legal = set(np.flatnonzero(cs.ActionEncoderV5.get_action_mask(game)).tolist())
+    illegal = next(a for a in range(cs.ActionEncoderV5.ACTION_SIZE) if a not in legal)
+    config = cs.V3SearchConfig()
+    config.num_simulations = 30
+    session = cs.V3SearchSession(config)
+    session.add_game(game, game.current_player, seed=2)
+    for bad in (illegal, 999_999, -5):
+        with pytest.raises(ValueError):
+            session.set_root_visit_floor(0, [bad], [1])
+
+
+@pytest.mark.parametrize("mode", ["simple_payment_mode", "blank_refill_mode"])
+def test_tree_reuse_needs_the_same_payment_and_refill_modes(mode):
+    """The legal actions depend on the modes, so a tree built under other modes is not reused."""
+    game = cs.Game(seed=41)
+    observer = game.current_player
+    config = cs.V3SearchConfig()
+    config.num_simulations = 200
+    config.determinization = False
+
+    def searched():
+        session = cs.V3SearchSession(config)
+        session.add_game(game, observer, seed=1)
+        drive(session)
+        return session
+
+    visits = searched().root_visits(0)
+    own = max(visits, key=lambda a: (visits[a], -a))
+    after = game.clone()
+    assert after.apply(cs.ActionEncoderV5.decode_and_match(own, after))
+    reply = int(np.flatnonzero(cs.ActionEncoderV5.get_action_mask(after))[0])
+    root = after.clone()
+    assert root.apply(cs.ActionEncoderV5.decode_and_match(reply, root))
+    assert root.current_player == observer
+    assert searched().advance_game(0, root, [own, reply], observer, seed=2)
+    setattr(root, mode, True)
+    assert not searched().advance_game(0, root, [own, reply], observer, seed=2)

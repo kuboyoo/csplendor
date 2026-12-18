@@ -1,0 +1,3604 @@
+{
+ "mate": [
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     156,
+     null
+    ],
+    [
+     20,
+     null
+    ],
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 4,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     156,
+     22
+    ],
+    [
+     20,
+     38
+    ],
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 5,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     156,
+     null
+    ]
+   ],
+   "nodes": 172,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     156,
+     22
+    ],
+    [
+     20,
+     32
+    ],
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 414,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 2,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     1692,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     460,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     460,
+     40
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     460,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     460,
+     40
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     460,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     460,
+     40
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     476,
+     null
+    ],
+    [
+     44,
+     null
+    ]
+   ],
+   "nodes": 43,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     476,
+     54
+    ],
+    [
+     44,
+     19
+    ]
+   ],
+   "nodes": 64,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     476,
+     null
+    ],
+    [
+     44,
+     null
+    ],
+    [
+     212,
+     null
+    ]
+   ],
+   "nodes": 664,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     476,
+     54
+    ],
+    [
+     44,
+     19
+    ],
+    [
+     164,
+     0
+    ],
+    [
+     12,
+     20
+    ]
+   ],
+   "nodes": 1146,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 3,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     332,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     332,
+     54
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     332,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     332,
+     54
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     332,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     332,
+     54
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     44,
+     null
+    ],
+    [
+     180,
+     null
+    ],
+    [
+     404,
+     null
+    ]
+   ],
+   "nodes": 41,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     44,
+     5
+    ],
+    [
+     52,
+     12
+    ],
+    [
+     404,
+     41
+    ]
+   ],
+   "nodes": 63,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     44,
+     null
+    ]
+   ],
+   "nodes": 316,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     44,
+     5
+    ],
+    [
+     52,
+     16
+    ],
+    [
+     404,
+     41
+    ]
+   ],
+   "nodes": 8586,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 2,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     44,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     44,
+     5
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     44,
+     null
+    ]
+   ],
+   "nodes": 33,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     44,
+     5
+    ]
+   ],
+   "nodes": 55,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     260,
+     null
+    ]
+   ],
+   "nodes": 171,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     260,
+     5
+    ],
+    [
+     44,
+     6
+    ],
+    [
+     29,
+     null
+    ],
+    [
+     52,
+     13
+    ]
+   ],
+   "nodes": 568,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     44,
+     null
+    ],
+    [
+     29,
+     null
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     44,
+     5
+    ],
+    [
+     29,
+     null
+    ]
+   ],
+   "nodes": 5,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     44,
+     null
+    ],
+    [
+     29,
+     null
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     44,
+     5
+    ],
+    [
+     29,
+     null
+    ]
+   ],
+   "nodes": 5,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     44,
+     null
+    ],
+    [
+     29,
+     null
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     44,
+     5
+    ],
+    [
+     29,
+     null
+    ]
+   ],
+   "nodes": 5,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     452,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     452,
+     41
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     452,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     452,
+     41
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     452,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     452,
+     41
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     324,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     324,
+     15
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     324,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     324,
+     15
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     324,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     324,
+     15
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     500,
+     null
+    ]
+   ],
+   "nodes": 62,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     500,
+     54
+    ],
+    [
+     444,
+     43
+    ],
+    [
+     1068,
+     null
+    ]
+   ],
+   "nodes": 63,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     500,
+     null
+    ]
+   ],
+   "nodes": 1236,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     500,
+     54
+    ],
+    [
+     444,
+     40
+    ],
+    [
+     332,
+     56
+    ]
+   ],
+   "nodes": 1290,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 2,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     28,
+     null
+    ],
+    [
+     100,
+     null
+    ]
+   ],
+   "nodes": 32,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     28,
+     null
+    ],
+    [
+     100,
+     null
+    ]
+   ],
+   "nodes": 32,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     28,
+     null
+    ],
+    [
+     100,
+     null
+    ],
+    [
+     180,
+     null
+    ],
+    [
+     204,
+     null
+    ]
+   ],
+   "nodes": 281,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     28,
+     null
+    ],
+    [
+     100,
+     null
+    ],
+    [
+     180,
+     null
+    ],
+    [
+     204,
+     null
+    ]
+   ],
+   "nodes": 281,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": null,
+   "sweep": "no_mate_within_max_depth"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     180,
+     null
+    ],
+    [
+     204,
+     null
+    ]
+   ],
+   "nodes": 28,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     180,
+     null
+    ],
+    [
+     204,
+     null
+    ]
+   ],
+   "nodes": 28,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     180,
+     null
+    ],
+    [
+     204,
+     null
+    ],
+    [
+     404,
+     null
+    ],
+    [
+     700,
+     null
+    ]
+   ],
+   "nodes": 217,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     180,
+     null
+    ],
+    [
+     204,
+     null
+    ],
+    [
+     404,
+     55
+    ],
+    [
+     700,
+     70
+    ]
+   ],
+   "nodes": 217,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": null,
+   "sweep": "no_mate_within_max_depth"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [],
+   "nodes": 1,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     404,
+     null
+    ],
+    [
+     700,
+     null
+    ]
+   ],
+   "nodes": 19,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     404,
+     55
+    ],
+    [
+     700,
+     70
+    ]
+   ],
+   "nodes": 19,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     404,
+     null
+    ],
+    [
+     700,
+     null
+    ]
+   ],
+   "nodes": 19,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     404,
+     55
+    ],
+    [
+     700,
+     70
+    ]
+   ],
+   "nodes": 19,
+   "proven": false,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": null,
+   "sweep": "no_mate_within_max_depth"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     684,
+     null
+    ],
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     684,
+     70
+    ],
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 5,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     684,
+     null
+    ],
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     684,
+     70
+    ],
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 5,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     684,
+     null
+    ],
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 3,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     684,
+     70
+    ],
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 5,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  },
+  {
+   "depth": 1,
+   "exact": false,
+   "line": [
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 1,
+   "exact": true,
+   "line": [
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": false,
+   "line": [
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 2,
+   "exact": true,
+   "line": [
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": false,
+   "line": [
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "depth": 3,
+   "exact": true,
+   "line": [
+    [
+     37,
+     null
+    ]
+   ],
+   "nodes": 2,
+   "proven": true,
+   "unknown_reason": null
+  },
+  {
+   "mate_depth": 1,
+   "sweep": "mate"
+  }
+ ],
+ "rules": {
+  "plies": 549,
+  "sha256": "4d4c23fe119c372b7d2891cbc07b46a8b12b608505c8e4cae2564161b15be3c8"
+ },
+ "search": {
+  "dlsplendor-21": [
+   {
+    "reused": false,
+    "root_value": "151d083d",
+    "values": {
+     "0": "984097be",
+     "168": "be98e93d",
+     "252": "6d0115be",
+     "336": "69d4813d",
+     "420": "943778bd",
+     "504": "c5480a3e",
+     "588": "b930b2bd",
+     "672": "5d7d15bf",
+     "756": "44ab5d3e",
+     "84": "0ce1323e",
+     "840": "4942b8be",
+     "868": "78b618bf",
+     "896": "54b448bd",
+     "924": "8bf8583e",
+     "952": "52fde73c",
+     "980": "53e6d03d",
+     "981": "b6082b3c",
+     "982": "f4f8f2bd",
+     "983": "7d6b06bf",
+     "984": "2d5591bc",
+     "985": "1f63443d",
+     "986": "50100cbf",
+     "987": "ffd73bbe",
+     "988": "c329613c",
+     "989": "2ba28c3d",
+     "990": "f3b395bd",
+     "991": "c0a9a9be",
+     "992": "b2b34a3e",
+     "993": "985fbd3d",
+     "994": "a403583e"
+    },
+    "visits": {
+     "0": 4,
+     "168": 9,
+     "252": 6,
+     "336": 11,
+     "420": 9,
+     "504": 11,
+     "588": 4,
+     "672": 1,
+     "756": 13,
+     "84": 9,
+     "840": 1,
+     "868": 1,
+     "896": 9,
+     "924": 11,
+     "952": 13,
+     "980": 9,
+     "981": 6,
+     "982": 4,
+     "983": 1,
+     "984": 7,
+     "985": 6,
+     "986": 1,
+     "987": 4,
+     "988": 7,
+     "989": 8,
+     "990": 11,
+     "991": 1,
+     "992": 7,
+     "993": 9,
+     "994": 6
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "15373fbd",
+    "values": {
+     "0": "4052773d",
+     "168": "346301be",
+     "252": "a2fae1bb",
+     "336": "d151c5bd",
+     "420": "7643babd",
+     "504": "14314ebe",
+     "588": "72532abe",
+     "672": "cb55a5bc",
+     "756": "cb772dbe",
+     "84": "b37455be",
+     "840": "3f86553d",
+     "868": "7e6c3fbe",
+     "980": "f4f8e23d",
+     "981": "f7f20ebc",
+     "982": "186412be",
+     "983": "49f05fbe",
+     "984": "e1906cbd",
+     "985": "3fe6693d",
+     "986": "0c4d043d",
+     "987": "abbda0bc",
+     "988": "a00df43c",
+     "989": "c4b4c93c",
+     "990": "30a5fa3c",
+     "991": "e5ec15bc",
+     "992": "1b9309bf",
+     "993": "ebe00bbf",
+     "994": "1f3f06bf"
+    },
+    "visits": {
+     "0": 9,
+     "168": 4,
+     "252": 7,
+     "336": 4,
+     "420": 5,
+     "504": 3,
+     "588": 6,
+     "672": 9,
+     "756": 6,
+     "84": 7,
+     "840": 10,
+     "868": 2,
+     "980": 13,
+     "981": 15,
+     "982": 5,
+     "983": 5,
+     "984": 11,
+     "985": 12,
+     "986": 7,
+     "987": 8,
+     "988": 8,
+     "989": 18,
+     "990": 8,
+     "991": 9,
+     "992": 3,
+     "993": 2,
+     "994": 3
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "dc21e6bc",
+    "values": {
+     "0": "931f0d3e",
+     "168": "9b82a3bd",
+     "252": "a5f334bc",
+     "336": "0072833d",
+     "420": "c853f1be",
+     "504": "eda594be",
+     "588": "c55299bd",
+     "672": "6451013d",
+     "756": "d13401be",
+     "84": "e4e04c3e",
+     "840": "8075f1bd",
+     "868": "ca910ebe",
+     "980": "f8d8d7be",
+     "981": "c1338cbe",
+     "982": "98c112bd",
+     "983": "66b31b3c",
+     "984": "0f0ba1bd",
+     "985": "e187dcbd",
+     "986": "0d8d1ebd",
+     "987": "cbb883bd",
+     "988": "494f08be",
+     "989": "35fcfabc",
+     "990": "4ba11d3d",
+     "991": "722d07be",
+     "992": "7ad6ca3d",
+     "993": "3c9cb23c",
+     "994": "7cd8493e"
+    },
+    "visits": {
+     "0": 9,
+     "168": 10,
+     "252": 10,
+     "336": 17,
+     "420": 2,
+     "504": 5,
+     "588": 7,
+     "672": 10,
+     "756": 7,
+     "84": 8,
+     "840": 7,
+     "868": 7,
+     "980": 3,
+     "981": 6,
+     "982": 8,
+     "983": 9,
+     "984": 7,
+     "985": 6,
+     "986": 8,
+     "987": 5,
+     "988": 8,
+     "989": 4,
+     "990": 5,
+     "991": 5,
+     "992": 8,
+     "993": 8,
+     "994": 10
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "277bc93c",
+    "values": {
+     "0": "6a5e193e",
+     "168": "3af12ebe",
+     "252": "85e914be",
+     "336": "ebf7923d",
+     "420": "65a8433d",
+     "504": "b6a2ae3d",
+     "588": "7831f43c",
+     "672": "6957babd",
+     "756": "c80e12bf",
+     "84": "08af223c",
+     "868": "a795873d",
+     "980": "dc251abc",
+     "981": "1b11fb3d",
+     "982": "7fd902bf",
+     "983": "477c783d",
+     "984": "1d8995be",
+     "985": "2d1911bf",
+     "986": "4b23d5bd",
+     "987": "d621f83a",
+     "988": "f471f93b",
+     "989": "d9987dbd",
+     "990": "56f5c1be",
+     "991": "7ae65cbe",
+     "992": "22e45e3e",
+     "993": "512b093e",
+     "994": "c85c1b3e"
+    },
+    "visits": {
+     "0": 6,
+     "168": 4,
+     "252": 6,
+     "336": 6,
+     "420": 9,
+     "504": 7,
+     "588": 11,
+     "672": 8,
+     "756": 2,
+     "84": 7,
+     "868": 9,
+     "980": 8,
+     "981": 14,
+     "982": 1,
+     "983": 13,
+     "984": 1,
+     "985": 1,
+     "986": 13,
+     "987": 6,
+     "988": 7,
+     "989": 6,
+     "990": 2,
+     "991": 4,
+     "992": 11,
+     "993": 14,
+     "994": 23
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "e6c86bbd",
+    "values": {
+     "0": "4763f7bd",
+     "168": "2e95dbbe",
+     "252": "e0838fbe",
+     "336": "708decbe",
+     "420": "76045abd",
+     "504": "32d727bc",
+     "588": "a66b77be",
+     "672": "e8bb18be",
+     "756": "0a7577be",
+     "84": "2c3fc0be",
+     "868": "e02bd6be",
+     "980": "572e453d",
+     "981": "901a60bd",
+     "982": "658a16bd",
+     "983": "781cfabe",
+     "984": "d2d2b6be",
+     "985": "b830023d",
+     "986": "2b4781be",
+     "987": "1ee0b23d",
+     "988": "2c0389bb",
+     "989": "ac9ac03d",
+     "990": "0a201ebc",
+     "991": "b10604be",
+     "992": "7e69aabe",
+     "993": "f7ba4a3d",
+     "994": "630200bd"
+    },
+    "visits": {
+     "0": 3,
+     "168": 2,
+     "252": 4,
+     "336": 2,
+     "420": 5,
+     "504": 13,
+     "588": 5,
+     "672": 4,
+     "756": 5,
+     "84": 3,
+     "868": 2,
+     "980": 16,
+     "981": 8,
+     "982": 15,
+     "983": 3,
+     "984": 2,
+     "985": 9,
+     "986": 6,
+     "987": 15,
+     "988": 9,
+     "989": 16,
+     "990": 11,
+     "991": 7,
+     "992": 2,
+     "993": 10,
+     "994": 25
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "caf851bc",
+    "values": {
+     "0": "a8b2d33d",
+     "168": "ccae403d",
+     "252": "5c70123b",
+     "336": "19c464bd",
+     "420": "8ab1cbbe",
+     "504": "19c21abe",
+     "588": "90f622bb",
+     "672": "e7945ebc",
+     "756": "25083dbc",
+     "84": "68527ebe",
+     "868": "def61a3d",
+     "980": "90c707bd",
+     "981": "335572bc",
+     "982": "171534be",
+     "983": "2e41e0bd",
+     "984": "b99af3be",
+     "985": "509f5c3d",
+     "986": "3b0892bd",
+     "987": "c61eb33d",
+     "988": "e1ba35be",
+     "989": "f23984bd",
+     "990": "5a71c7be",
+     "991": "8e523f3e",
+     "992": "b18b913d",
+     "993": "23e364bc",
+     "994": "16d1753c"
+    },
+    "visits": {
+     "0": 5,
+     "168": 15,
+     "252": 11,
+     "336": 8,
+     "420": 2,
+     "504": 5,
+     "588": 7,
+     "672": 16,
+     "756": 6,
+     "84": 1,
+     "868": 6,
+     "980": 8,
+     "981": 10,
+     "982": 4,
+     "983": 5,
+     "984": 1,
+     "985": 11,
+     "986": 8,
+     "987": 4,
+     "988": 4,
+     "989": 9,
+     "990": 1,
+     "991": 9,
+     "992": 8,
+     "993": 17,
+     "994": 18
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "c56302bd",
+    "values": {
+     "0": "c17237be",
+     "1362": "d9bea83d",
+     "168": "e3aa9dbe",
+     "252": "d367af3c",
+     "336": "9641c6be",
+     "420": "68d400bf",
+     "504": "3dad343d",
+     "588": "bc9736be",
+     "672": "9fbaa43d",
+     "756": "f7af01bf",
+     "84": "aeefeebe",
+     "868": "5e0548be",
+     "980": "0acf55bd",
+     "981": "871ffa3a",
+     "982": "ea282d3d",
+     "983": "3c310d3d",
+     "984": "6bf212bb",
+     "985": "68e24ebc",
+     "986": "7cd609be",
+     "987": "09f2503d",
+     "988": "aa4bc4bb",
+     "989": "bb9a16bf",
+     "990": "2f1c8ebd",
+     "991": "5d7789be",
+     "992": "ce2ba9be",
+     "993": "cf97a9be",
+     "994": "27e22c3d"
+    },
+    "visits": {
+     "0": 3,
+     "1362": 12,
+     "168": 2,
+     "252": 10,
+     "336": 2,
+     "420": 2,
+     "504": 12,
+     "588": 4,
+     "672": 10,
+     "756": 3,
+     "84": 1,
+     "868": 4,
+     "980": 7,
+     "981": 9,
+     "982": 20,
+     "983": 14,
+     "984": 6,
+     "985": 11,
+     "986": 7,
+     "987": 8,
+     "988": 10,
+     "989": 1,
+     "990": 9,
+     "991": 5,
+     "992": 1,
+     "993": 3,
+     "994": 23
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "81ba5d3c",
+    "values": {
+     "0": "d22adcbb",
+     "1096": "efeaf73d",
+     "168": "8ea73e3d",
+     "252": "0a3a98bc",
+     "336": "13d5803c",
+     "420": "ced277be",
+     "504": "792e733c",
+     "588": "62a8a7bd",
+     "672": "6dbb54bd",
+     "756": "4a63f7bd",
+     "84": "8a47bebc",
+     "868": "929dce3d"
+    },
+    "visits": {
+     "0": 22,
+     "1096": 42,
+     "168": 24,
+     "252": 8,
+     "336": 12,
+     "420": 8,
+     "504": 17,
+     "588": 15,
+     "672": 16,
+     "756": 4,
+     "84": 19,
+     "868": 13
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "e28760bc",
+    "values": {
+     "1": "50a30ebc",
+     "1000": "3def9b3d",
+     "1001": "0a86083e",
+     "1002": "94b0293e",
+     "1003": "4d95ec3d",
+     "1233": "cb93803d",
+     "1304": "bcecb23d",
+     "1362": "e729483d",
+     "1367": "777fd8be",
+     "1368": "0e5e433e",
+     "1369": "054a11be",
+     "169": "ea5213be",
+     "170": "1963c7be",
+     "171": "507f92bc",
+     "172": "6dc1193e",
+     "173": "3ef5d33d",
+     "174": "186b24be",
+     "2": "bb55493e",
+     "253": "ccce0e3d",
+     "255": "606fac3c",
+     "256": "2fcedfbe",
+     "257": "37cb27be",
+     "258": "e071bdbd",
+     "3": "55a8193d",
+     "337": "970aeebe",
+     "339": "d4992dbe",
+     "340": "c5c32b3e",
+     "341": "672c0dbe",
+     "342": "213228be",
+     "4": "a8a0a83d",
+     "421": "75ba0cbf",
+     "423": "c9ecfd3d",
+     "424": "392980be",
+     "425": "36e5673e",
+     "426": "466717bf",
+     "5": "337b503d",
+     "505": "0639413e",
+     "506": "d1ea9fbe",
+     "507": "5b795a3d",
+     "508": "2f1184bd",
+     "509": "ce3b05be",
+     "510": "8c68efbd",
+     "589": "4ed307bf",
+     "590": "9fe5953e",
+     "591": "8d8db9be",
+     "592": "ea918abd",
+     "593": "deb1873d",
+     "594": "f584b9be",
+     "6": "72931ebe",
+     "673": "8baa6f3c",
+     "674": "b06f08bd",
+     "675": "7bd5d53d",
+     "676": "0e8017bf",
+     "677": "f2ded53e",
+     "678": "8982a8be",
+     "757": "a4b0543e",
+     "759": "2090d03d",
+     "760": "e06397bc",
+     "761": "f734c0be",
+     "762": "107cf33d",
+     "85": "76fe1ebe",
+     "86": "e54bf2be",
+     "868": "76e46e3e",
+     "87": "68fe5f3c",
+     "88": "09fb0ebf",
+     "89": "3b0917bf",
+     "90": "98cf64be",
+     "980": "2fef153e",
+     "981": "5d32ebbd",
+     "982": "470e9f3e",
+     "983": "80db4d3b",
+     "984": "2248583e",
+     "985": "8b0a11be",
+     "986": "0860073d",
+     "987": "edd218be",
+     "988": "d9ed843e",
+     "989": "6e9c5bbe",
+     "990": "6a60abbd",
+     "991": "be8ddbbd",
+     "992": "b8f7ebbe",
+     "993": "eb1a9f3d",
+     "994": "0a7f17bf",
+     "999": "403d1cbc"
+    },
+    "visits": {
+     "1": 2,
+     "1000": 3,
+     "1001": 2,
+     "1002": 2,
+     "1003": 3,
+     "1233": 3,
+     "1304": 5,
+     "1362": 2,
+     "1367": 1,
+     "1368": 3,
+     "1369": 2,
+     "169": 2,
+     "170": 1,
+     "171": 2,
+     "172": 6,
+     "173": 3,
+     "174": 2,
+     "2": 5,
+     "253": 2,
+     "255": 5,
+     "256": 1,
+     "257": 3,
+     "258": 2,
+     "3": 2,
+     "337": 1,
+     "339": 2,
+     "340": 4,
+     "341": 3,
+     "342": 2,
+     "4": 8,
+     "421": 1,
+     "423": 2,
+     "424": 2,
+     "425": 6,
+     "426": 1,
+     "5": 2,
+     "505": 2,
+     "506": 2,
+     "507": 3,
+     "508": 2,
+     "509": 4,
+     "510": 5,
+     "589": 1,
+     "590": 3,
+     "591": 2,
+     "592": 2,
+     "593": 2,
+     "594": 1,
+     "6": 2,
+     "673": 3,
+     "674": 4,
+     "675": 2,
+     "676": 1,
+     "677": 3,
+     "678": 2,
+     "757": 2,
+     "759": 4,
+     "760": 2,
+     "761": 1,
+     "762": 2,
+     "85": 2,
+     "86": 1,
+     "868": 2,
+     "87": 2,
+     "88": 1,
+     "89": 1,
+     "90": 2,
+     "980": 2,
+     "981": 2,
+     "982": 2,
+     "983": 2,
+     "984": 2,
+     "985": 3,
+     "986": 2,
+     "987": 3,
+     "988": 2,
+     "989": 2,
+     "990": 2,
+     "991": 2,
+     "992": 1,
+     "993": 2,
+     "994": 1,
+     "999": 3
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "46ad0abd",
+    "values": {
+     "0": "429e14bd",
+     "168": "c2aaa0be",
+     "252": "135190bd",
+     "336": "afc0aabe",
+     "420": "39c878bd",
+     "504": "8d81a73d",
+     "588": "555433bc",
+     "672": "c41e11bd",
+     "756": "b64b1bbc",
+     "84": "b0685cbe",
+     "924": "dd5f433d"
+    },
+    "visits": {
+     "0": 19,
+     "168": 4,
+     "252": 8,
+     "336": 5,
+     "420": 28,
+     "504": 10,
+     "588": 9,
+     "672": 59,
+     "756": 13,
+     "84": 5,
+     "924": 39
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "cbd082ba",
+    "values": {
+     "1000": "5e19d6be",
+     "1003": "b05f5f3e",
+     "114": "a02e10bd",
+     "119": "8670523e",
+     "122": "5912a93e",
+     "130": "a846b83d",
+     "1303": "0cb118bf",
+     "135": "b954833e",
+     "1360": "5b459bbe",
+     "1365": "3c9b6e3d",
+     "1368": "46853e3d",
+     "138": "dcd487bc",
+     "141": "000ac8be",
+     "146": "b474d73e",
+     "149": "9cd518bf",
+     "154": "7f4113be",
+     "157": "efda813d",
+     "162": "20639a3e",
+     "165": "8a77edbe",
+     "1776": "e46cd63d",
+     "200": "9452d43e",
+     "203": "eea34dbe",
+     "214": "9e5dfb3d",
+     "222": "be25ac3d",
+     "230": "6e7a0abd",
+     "235": "178da63e",
+     "241": "27bdaa3e",
+     "249": "bb5b06bf",
+     "281": "587788bc",
+     "284": "8c1abe3d",
+     "287": "16efd5bd",
+     "289": "4d155ebe",
+     "292": "4cd66bbe",
+     "30": "44207b3b",
+     "300": "d00aab3e",
+     "308": "f28d0abf",
+     "311": "5d97c5be",
+     "314": "e89ad6bc",
+     "319": "8bbceebe",
+     "322": "e61808bf",
+     "33": "4e5603bf",
+     "330": "a63de9be",
+     "333": "0b3c7cbe",
+     "35": "b9ca83bd",
+     "365": "ce19eb3d",
+     "368": "1f7ac8bd",
+     "373": "7ef60fbf",
+     "38": "7ce45f3e",
+     "384": "b0db05bf",
+     "392": "1b83cdbe",
+     "400": "47c51f3e",
+     "403": "b799953e",
+     "408": "a420f5bc",
+     "41": "46c9a93e",
+     "449": "4dd3a6be",
+     "457": "81c303bf",
+     "46": "865de4be",
+     "460": "755947be",
+     "462": "27e0863e",
+     "465": "4578e5bc",
+     "468": "efe76bbe",
+     "476": "d456123e",
+     "481": "cd87fbbe",
+     "484": "1f36ecbd",
+     "487": "0d1c19be",
+     "489": "9b1017bf",
+     "492": "65517dbe",
+     "500": "d58672be",
+     "533": "41b140be",
+     "535": "9803afbc",
+     "538": "c80f6e3e",
+     "54": "82d502be",
+     "541": "132fd0bc",
+     "546": "2943b03e",
+     "549": "f21f16bd",
+     "554": "9c26353e",
+     "557": "39f5d8be",
+     "560": "0e626abd",
+     "565": "57f90dbe",
+     "568": "6cf203bd",
+     "57": "851e943d",
+     "573": "24215c3d",
+     "576": "b39d0abf",
+     "581": "ccbb613d",
+     "62": "4b030b3e",
+     "622": "0fdef5bd",
+     "627": "77b07cbe",
+     "630": "42da8ebe",
+     "635": "247cef3d",
+     "638": "e519d8bd",
+     "641": "01f74ebe",
+     "649": "8f930dbf",
+     "654": "0b5be53e",
+     "660": "80f99abd",
+     "668": "199a003e",
+     "703": "3c9eaf3d",
+     "708": "7713a7be",
+     "711": "3660ca3e",
+     "714": "cb6f0ebf",
+     "719": "35b998be",
+     "722": "8f496b3e",
+     "727": "4474a3bd",
+     "73": "16830bbf",
+     "733": "e8d5d53e",
+     "735": "a13da53e",
+     "738": "709b81bb",
+     "741": "30cacd3e",
+     "749": "46c9a93e",
+     "754": "f3f780be",
+     "787": "498867bc",
+     "789": "4c27a53d",
+     "792": "a96e87be",
+     "795": "7d59fabe",
+     "800": "70d7c43d",
+     "803": "4ac7003f",
+     "81": "eb3a07bd",
+     "811": "86febdbd",
+     "819": "52df13bf",
+     "822": "f70e01bd",
+     "827": "4539033f",
+     "833": "1cbd3bbe",
+     "835": "44f848bc",
+     "838": "edb71fbd",
+     "981": "d702bdbe",
+     "984": "4edcc7bd",
+     "987": "a51ee3be",
+     "989": "868e2fbd",
+     "992": "005419bf"
+    },
+    "visits": {
+     "1000": 1,
+     "1003": 2,
+     "114": 1,
+     "119": 2,
+     "122": 2,
+     "130": 2,
+     "1303": 1,
+     "135": 2,
+     "1360": 1,
+     "1365": 2,
+     "1368": 2,
+     "138": 2,
+     "141": 1,
+     "146": 2,
+     "149": 1,
+     "154": 2,
+     "157": 2,
+     "162": 2,
+     "165": 1,
+     "1776": 2,
+     "200": 2,
+     "203": 2,
+     "214": 2,
+     "222": 2,
+     "230": 2,
+     "235": 2,
+     "241": 2,
+     "249": 1,
+     "281": 2,
+     "284": 2,
+     "287": 1,
+     "289": 2,
+     "292": 1,
+     "30": 2,
+     "300": 2,
+     "308": 1,
+     "311": 1,
+     "314": 2,
+     "319": 1,
+     "322": 1,
+     "33": 1,
+     "330": 1,
+     "333": 1,
+     "35": 1,
+     "365": 2,
+     "368": 2,
+     "373": 1,
+     "38": 2,
+     "384": 1,
+     "392": 1,
+     "400": 2,
+     "403": 2,
+     "408": 2,
+     "41": 3,
+     "449": 1,
+     "457": 1,
+     "46": 1,
+     "460": 1,
+     "462": 2,
+     "465": 1,
+     "468": 1,
+     "476": 2,
+     "481": 1,
+     "484": 1,
+     "487": 1,
+     "489": 1,
+     "492": 1,
+     "500": 1,
+     "533": 1,
+     "535": 2,
+     "538": 2,
+     "54": 1,
+     "541": 1,
+     "546": 2,
+     "549": 2,
+     "554": 2,
+     "557": 1,
+     "560": 2,
+     "565": 1,
+     "568": 2,
+     "57": 2,
+     "573": 3,
+     "576": 1,
+     "581": 2,
+     "62": 3,
+     "622": 1,
+     "627": 1,
+     "630": 1,
+     "635": 2,
+     "638": 1,
+     "641": 1,
+     "649": 1,
+     "654": 2,
+     "660": 2,
+     "668": 3,
+     "703": 2,
+     "708": 1,
+     "711": 2,
+     "714": 1,
+     "719": 1,
+     "722": 2,
+     "727": 2,
+     "73": 1,
+     "733": 2,
+     "735": 3,
+     "738": 2,
+     "741": 2,
+     "749": 3,
+     "754": 1,
+     "787": 1,
+     "789": 2,
+     "792": 1,
+     "795": 1,
+     "800": 2,
+     "803": 2,
+     "81": 2,
+     "811": 1,
+     "819": 1,
+     "822": 1,
+     "827": 2,
+     "833": 1,
+     "835": 1,
+     "838": 1,
+     "981": 1,
+     "984": 2,
+     "987": 1,
+     "989": 2,
+     "992": 1
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "51a47c3c",
+    "values": {
+     "0": "41990ebe",
+     "168": "e65a523b",
+     "252": "708234bd",
+     "336": "059e6c3d",
+     "420": "62875b3d",
+     "504": "6945d3bd",
+     "588": "305014bf",
+     "672": "273382be",
+     "756": "12a4203e",
+     "84": "a46dfa3c"
+    },
+    "visits": {
+     "0": 5,
+     "168": 34,
+     "252": 18,
+     "336": 54,
+     "420": 48,
+     "504": 10,
+     "588": 1,
+     "672": 5,
+     "756": 9,
+     "84": 15
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "ea97d9bc",
+    "values": {
+     "1000": "48da7b3d",
+     "1002": "d276e7bd",
+     "112": "f40af9be",
+     "113": "9d2ed5be",
+     "115": "d5d66dbe",
+     "116": "e694e8be",
+     "118": "c0c786bd",
+     "120": "e7c674bd",
+     "121": "7d46803e",
+     "123": "8c69fbbe",
+     "124": "7305053f",
+     "126": "0028b9b7",
+     "128": "c612a83d",
+     "129": "12692bbd",
+     "1300": "889320be",
+     "1302": "b080653e",
+     "131": "4843b73e",
+     "132": "7d7216be",
+     "134": "648118bd",
+     "135": "fca1983e",
+     "137": "c4599e3d",
+     "139": "a46062be",
+     "140": "3eaac93d",
+     "143": "63630fbf",
+     "147": "ea5ea93e",
+     "148": "8ebfb0be",
+     "150": "f1feddbe",
+     "151": "f630533d",
+     "153": "4aa5d73e",
+     "154": "05e5723d",
+     "156": "08bca8be",
+     "162": "4f92503e",
+     "166": "31f78fbe",
+     "196": "05f0a83e",
+     "197": "59f66d3e",
+     "200": "1c9c6f3e",
+     "201": "3e1fe83d",
+     "202": "c77892bd",
+     "205": "e6efd8bd",
+     "207": "f0c0c63c",
+     "2091": "8f3a19be",
+     "210": "87e5fbbd",
+     "215": "f7b5d33d",
+     "216": "3ece0dbe",
+     "218": "7a46a5be",
+     "220": "e65a663e",
+     "221": "2c6516bf",
+     "224": "32af27be",
+     "229": "69ed313e",
+     "231": "6b56babe",
+     "232": "df164cbd",
+     "234": "337c3cbe",
+     "235": "2064733c",
+     "239": "0667bcbe",
+     "240": "c0ea6cbd",
+     "250": "6d1000be",
+     "448": "a92f44be",
+     "450": "8018bbbe",
+     "451": "be182dbe",
+     "453": "022352be",
+     "454": "217012bf",
+     "456": "9470963d",
+     "458": "985468be",
+     "459": "0418fdbe",
+     "461": "b4b2323e",
+     "462": "2a61953e",
+     "464": "f029763c",
+     "466": "b876153c",
+     "467": "3de2acbd",
+     "470": "035a863e",
+     "472": "b18f88bd",
+     "473": "93ee7cbd",
+     "474": "763ef3be",
+     "475": "00a3753e",
+     "477": "10678cbc",
+     "480": "ec1d32be",
+     "481": "d6dd79be",
+     "483": "4e92b2be",
+     "485": "92f007bf",
+     "486": "e279e2be",
+     "489": "ce73c9be",
+     "491": "9ee2e13d",
+     "493": "d6fcaabe",
+     "497": "0361e9be",
+     "499": "beeb18bf",
+     "501": "fba9dabe",
+     "502": "c5ed1abe",
+     "701": "bd7170be",
+     "702": "a19a6cbe",
+     "704": "ae709b3e",
+     "705": "95e9cf3e",
+     "707": "202ffdbe",
+     "708": "e33270bd",
+     "710": "a54000be",
+     "712": "105bc63d",
+     "713": "96c7ca3e",
+     "716": "089addbe",
+     "718": "294eecbe",
+     "720": "2800b53e",
+     "721": "995512be",
+     "723": "32b0e23d",
+     "724": "9b6da6bd",
+     "726": "a409243d",
+     "727": "e142db3d",
+     "729": "07c3b33e",
+     "731": "6bd2d03c",
+     "732": "510186be",
+     "734": "33acf1be",
+     "735": "4a4fe5be",
+     "737": "0e6b3a3e",
+     "739": "da19d4bd",
+     "742": "dd67cabe",
+     "743": "ec76eebe",
+     "745": "45dd95be",
+     "750": "0e72193e",
+     "751": "cdfecb3e",
+     "753": "799c903e",
+     "754": "035897bd",
+     "980": "f197b6be",
+     "981": "b8d3f3be",
+     "983": "760018be",
+     "985": "a777a2be",
+     "986": "142d87be",
+     "988": "5d38eebe",
+     "989": "435da03e",
+     "991": "d14351be",
+     "993": "38f4e2be",
+     "994": "a49944be"
+    },
+    "visits": {
+     "1000": 2,
+     "1002": 1,
+     "112": 1,
+     "113": 1,
+     "115": 1,
+     "116": 1,
+     "118": 2,
+     "120": 1,
+     "121": 2,
+     "123": 1,
+     "124": 2,
+     "126": 2,
+     "128": 2,
+     "129": 2,
+     "1300": 2,
+     "1302": 2,
+     "131": 2,
+     "132": 1,
+     "134": 2,
+     "135": 2,
+     "137": 2,
+     "139": 2,
+     "140": 3,
+     "143": 1,
+     "147": 2,
+     "148": 1,
+     "150": 1,
+     "151": 2,
+     "153": 2,
+     "154": 2,
+     "156": 1,
+     "162": 2,
+     "166": 1,
+     "196": 2,
+     "197": 3,
+     "200": 2,
+     "201": 2,
+     "202": 1,
+     "205": 2,
+     "207": 2,
+     "2091": 1,
+     "210": 1,
+     "215": 2,
+     "216": 1,
+     "218": 1,
+     "220": 2,
+     "221": 1,
+     "224": 2,
+     "229": 2,
+     "231": 1,
+     "232": 1,
+     "234": 1,
+     "235": 2,
+     "239": 1,
+     "240": 1,
+     "250": 1,
+     "448": 2,
+     "450": 1,
+     "451": 1,
+     "453": 1,
+     "454": 1,
+     "456": 2,
+     "458": 1,
+     "459": 1,
+     "461": 2,
+     "462": 3,
+     "464": 2,
+     "466": 2,
+     "467": 2,
+     "470": 2,
+     "472": 2,
+     "473": 1,
+     "474": 1,
+     "475": 2,
+     "477": 2,
+     "480": 1,
+     "481": 1,
+     "483": 1,
+     "485": 1,
+     "486": 1,
+     "489": 1,
+     "491": 2,
+     "493": 1,
+     "497": 1,
+     "499": 1,
+     "501": 1,
+     "502": 1,
+     "701": 2,
+     "702": 2,
+     "704": 2,
+     "705": 3,
+     "707": 1,
+     "708": 1,
+     "710": 2,
+     "712": 2,
+     "713": 2,
+     "716": 1,
+     "718": 1,
+     "720": 2,
+     "721": 1,
+     "723": 2,
+     "724": 1,
+     "726": 2,
+     "727": 2,
+     "729": 3,
+     "731": 1,
+     "732": 1,
+     "734": 1,
+     "735": 1,
+     "737": 2,
+     "739": 2,
+     "742": 1,
+     "743": 1,
+     "745": 1,
+     "750": 2,
+     "751": 3,
+     "753": 2,
+     "754": 2,
+     "980": 1,
+     "981": 1,
+     "983": 2,
+     "985": 1,
+     "986": 2,
+     "988": 1,
+     "989": 2,
+     "991": 2,
+     "993": 1,
+     "994": 1
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "07b0b8bc",
+    "values": {
+     "504": "761b94bd",
+     "588": "5c81b6bd",
+     "672": "b557183d",
+     "756": "cfa9a03c",
+     "999": "2e4a71bd"
+    },
+    "visits": {
+     "504": 50,
+     "588": 21,
+     "672": 43,
+     "756": 57,
+     "999": 28
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "cc3a25bd",
+    "values": {
+     "1002": "8fbe0fbf",
+     "1302": "fa8cedbe",
+     "1359": "20667f3e",
+     "1363": "78e9893d",
+     "1364": "a9d7d83d",
+     "1367": "e6151fbe",
+     "1489": "a4f092bd",
+     "2089": "88af0abc",
+     "700": "82d2e4bd",
+     "701": "e8f4b2bd",
+     "702": "e44447be",
+     "703": "61770c3d",
+     "704": "cdf421bc",
+     "705": "2826adbe",
+     "706": "e4d40abe",
+     "707": "85faecbb",
+     "708": "7cc28f3e",
+     "709": "ab380fbf",
+     "710": "84a735be",
+     "711": "7b6304bf",
+     "712": "f04dfe3c",
+     "713": "bfda233e",
+     "714": "6ae3d0bd",
+     "715": "929855be",
+     "716": "3e47f8be",
+     "717": "eeedcdbd",
+     "719": "c0806bbe",
+     "720": "df9839bd",
+     "721": "e73cffbd",
+     "722": "5a9912be",
+     "723": "f972023d",
+     "724": "284a353e",
+     "725": "f7360bbe",
+     "726": "1107b7be",
+     "727": "4ba0edbd",
+     "728": "123229be",
+     "729": "f46d5dbd",
+     "730": "5a14333e",
+     "731": "fc0dfdbd",
+     "732": "ba51d83d",
+     "734": "3ccadf3d",
+     "735": "3a343ebe",
+     "737": "a62a51be",
+     "738": "b98e83bd",
+     "739": "60d6b8be",
+     "740": "a97ecdbd",
+     "741": "94edb1bd",
+     "742": "a532d13d",
+     "744": "0d7ecebe",
+     "745": "11a685be",
+     "747": "1773b1be",
+     "748": "007005bf",
+     "750": "e4deb63e",
+     "751": "f5bf16bd",
+     "754": "896da63d",
+     "980": "b107a8bd",
+     "981": "237e01be",
+     "982": "6af63bbe",
+     "983": "439d913e",
+     "984": "5184c1be",
+     "985": "342c9f3c",
+     "986": "a04aab3b",
+     "987": "118925be",
+     "988": "145071be",
+     "989": "b194d3bd",
+     "990": "b194d3bd",
+     "991": "b68d19be",
+     "992": "52fd78be",
+     "993": "1676823d",
+     "994": "039b283e"
+    },
+    "visits": {
+     "1002": 1,
+     "1302": 1,
+     "1359": 3,
+     "1363": 2,
+     "1364": 3,
+     "1367": 2,
+     "1489": 4,
+     "2089": 4,
+     "700": 3,
+     "701": 2,
+     "702": 2,
+     "703": 4,
+     "704": 3,
+     "705": 2,
+     "706": 2,
+     "707": 3,
+     "708": 4,
+     "709": 1,
+     "710": 2,
+     "711": 1,
+     "712": 2,
+     "713": 4,
+     "714": 8,
+     "715": 2,
+     "716": 1,
+     "717": 2,
+     "719": 2,
+     "720": 2,
+     "721": 3,
+     "722": 3,
+     "723": 3,
+     "724": 7,
+     "725": 2,
+     "726": 2,
+     "727": 3,
+     "728": 2,
+     "729": 3,
+     "730": 6,
+     "731": 3,
+     "732": 3,
+     "734": 3,
+     "735": 3,
+     "737": 2,
+     "738": 3,
+     "739": 1,
+     "740": 3,
+     "741": 6,
+     "742": 3,
+     "744": 1,
+     "745": 2,
+     "747": 1,
+     "748": 1,
+     "750": 3,
+     "751": 3,
+     "754": 10,
+     "980": 2,
+     "981": 3,
+     "982": 2,
+     "983": 4,
+     "984": 2,
+     "985": 4,
+     "986": 4,
+     "987": 4,
+     "988": 2,
+     "989": 2,
+     "990": 2,
+     "991": 2,
+     "992": 2,
+     "993": 3,
+     "994": 5
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "9066b8bc",
+    "values": {
+     "1228": "967db3bc",
+     "1358": "a2f2a5bb",
+     "168": "c6f7f8bc",
+     "999": "0eccccbc"
+    },
+    "visits": {
+     "1228": 10,
+     "1358": 43,
+     "168": 121,
+     "999": 26
+    }
+   }
+  ],
+  "site-22": [
+   {
+    "reused": false,
+    "root_value": "dfacdbbc",
+    "values": {
+     "0": "946e9bbe",
+     "168": "4e7be0be",
+     "252": "70a4bcbe",
+     "588": "37d635be",
+     "672": "9918b6bc",
+     "756": "5d84a53d",
+     "84": "a53bb1be",
+     "840": "adb0273d",
+     "868": "cc2083be",
+     "896": "5333eb3c",
+     "924": "6774dfbe",
+     "952": "b3be123d",
+     "980": "8dcfe53d",
+     "981": "424516be",
+     "983": "60f73cbc",
+     "984": "c81c39be",
+     "986": "bda4013c",
+     "987": "642cf5bd",
+     "988": "b5883cbe",
+     "989": "2733b4bd",
+     "991": "4d9514bd",
+     "992": "79f601bf",
+     "994": "f844fdbe"
+    },
+    "visits": {
+     "0": 2,
+     "168": 2,
+     "252": 3,
+     "588": 3,
+     "672": 7,
+     "756": 18,
+     "84": 2,
+     "840": 19,
+     "868": 3,
+     "896": 3,
+     "924": 1,
+     "952": 20,
+     "980": 18,
+     "981": 5,
+     "983": 8,
+     "984": 4,
+     "986": 18,
+     "987": 8,
+     "988": 2,
+     "989": 6,
+     "991": 5,
+     "992": 1,
+     "994": 1
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "87b9c9bb",
+    "values": {
+     "0": "e5a8c73d",
+     "168": "a668ccbd",
+     "252": "80e68b3c",
+     "336": "cace95bd",
+     "672": "6af0ae3b",
+     "756": "b05cf23b",
+     "84": "29cb1dbe",
+     "840": "5e4b743b",
+     "868": "5c6476bd",
+     "924": "5043b4bc",
+     "980": "9f0f05bf",
+     "981": "9f0f05bf",
+     "982": "7c26ffbe",
+     "983": "662e4abe",
+     "984": "981c583d",
+     "986": "b224c0bb",
+     "987": "7a5daa3d",
+     "989": "5db98bbe",
+     "990": "0a4912be",
+     "991": "c0e6e63c",
+     "992": "b26714bd",
+     "994": "d34fbebc"
+    },
+    "visits": {
+     "0": 20,
+     "168": 7,
+     "252": 15,
+     "336": 9,
+     "672": 5,
+     "756": 5,
+     "84": 3,
+     "840": 6,
+     "868": 6,
+     "924": 5,
+     "980": 1,
+     "981": 1,
+     "982": 2,
+     "983": 3,
+     "984": 20,
+     "986": 7,
+     "987": 21,
+     "989": 2,
+     "990": 5,
+     "991": 6,
+     "992": 6,
+     "994": 4
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "02b0ddbc",
+    "values": {
+     "0": "7e059d3d",
+     "168": "579efd3c",
+     "252": "a75db4bd",
+     "336": "d4f92fbd",
+     "672": "6d2ee4be",
+     "756": "f5d11ebe",
+     "84": "aa42a9be",
+     "840": "f0e2a5be",
+     "868": "4aff27bc",
+     "924": "d6fcfbbd",
+     "980": "8b0de8be",
+     "981": "c02d043e",
+     "982": "94031dbe",
+     "983": "486476bd",
+     "984": "ded442be",
+     "986": "d1b098be",
+     "987": "d6a483be",
+     "989": "f69f44bc",
+     "990": "80b0f4b9",
+     "991": "d754c0be",
+     "992": "e8971cbe",
+     "994": "f6470fbe"
+    },
+    "visits": {
+     "0": 28,
+     "168": 27,
+     "252": 8,
+     "336": 13,
+     "672": 1,
+     "756": 2,
+     "84": 2,
+     "840": 1,
+     "868": 14,
+     "924": 6,
+     "980": 1,
+     "981": 8,
+     "982": 7,
+     "983": 3,
+     "984": 4,
+     "986": 1,
+     "987": 2,
+     "989": 9,
+     "990": 16,
+     "991": 1,
+     "992": 3,
+     "994": 2
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "00de90bc",
+    "values": {
+     "0": "81d3a9bc",
+     "168": "c1468c3c",
+     "252": "4388d5bd",
+     "504": "4b03fcbb",
+     "588": "db230abe",
+     "672": "710d79be",
+     "756": "9531133e",
+     "84": "c65190be",
+     "924": "bf024e3d",
+     "980": "f5637bbc",
+     "981": "b469f9be",
+     "983": "b469f9be",
+     "984": "a7d8b0bd",
+     "986": "245b08bf",
+     "987": "83756abd",
+     "988": "eff687bc",
+     "989": "2c6f553d",
+     "991": "fbf840be",
+     "992": "20a699be",
+     "994": "27fe92be"
+    },
+    "visits": {
+     "0": 16,
+     "168": 23,
+     "252": 7,
+     "504": 3,
+     "588": 3,
+     "672": 2,
+     "756": 20,
+     "84": 4,
+     "924": 19,
+     "980": 5,
+     "981": 1,
+     "983": 1,
+     "984": 8,
+     "986": 1,
+     "987": 10,
+     "988": 6,
+     "989": 22,
+     "991": 3,
+     "992": 3,
+     "994": 2
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "7b513ebc",
+    "values": {
+     "0": "8b552ebd",
+     "168": "c2d3393b",
+     "252": "8a5697bc",
+     "504": "8b77013e",
+     "588": "6a0ab9be",
+     "672": "b069e0be",
+     "756": "cce30fbf",
+     "84": "9a0d7cbe",
+     "924": "ccf526be",
+     "980": "1cc5d7bd",
+     "981": "f4a644be",
+     "983": "7a0752be",
+     "984": "80af193d",
+     "985": "08afd4bc",
+     "986": "261d873d",
+     "987": "b9ab4a3d",
+     "988": "1ffd92be",
+     "989": "ab536bbe",
+     "991": "b5aa48be",
+     "992": "dc4c71bd",
+     "994": "140d3cbd"
+    },
+    "visits": {
+     "0": 8,
+     "168": 8,
+     "252": 13,
+     "504": 7,
+     "588": 1,
+     "672": 1,
+     "756": 1,
+     "84": 3,
+     "924": 3,
+     "980": 2,
+     "981": 3,
+     "983": 3,
+     "984": 25,
+     "985": 2,
+     "986": 32,
+     "987": 32,
+     "988": 1,
+     "989": 4,
+     "991": 3,
+     "992": 8,
+     "994": 6
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "3750633c",
+    "values": {
+     "0": "703d8abe",
+     "168": "d608f0be",
+     "252": "1215adbe",
+     "336": "09000ebf",
+     "420": "2c756f3d",
+     "504": "392875bd",
+     "756": "48c1f7be",
+     "84": "5202bf3d",
+     "924": "a07d71be",
+     "981": "5b0acbbd",
+     "982": "274e82be",
+     "983": "9c3ac33d",
+     "984": "9914f33c",
+     "985": "94ed863c",
+     "986": "31ddf43d",
+     "987": "0938a5bb",
+     "989": "5c49e13d",
+     "990": "5047333d",
+     "992": "c397debe",
+     "993": "5c33e3be",
+     "994": "caefd7be"
+    },
+    "visits": {
+     "0": 2,
+     "168": 1,
+     "252": 2,
+     "336": 1,
+     "420": 17,
+     "504": 9,
+     "756": 1,
+     "84": 17,
+     "924": 1,
+     "981": 4,
+     "982": 3,
+     "983": 4,
+     "984": 19,
+     "985": 10,
+     "986": 9,
+     "987": 7,
+     "989": 20,
+     "990": 28,
+     "992": 1,
+     "993": 2,
+     "994": 1
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "c8e64c3d",
+    "values": {
+     "0": "8bf412bd",
+     "1115": "c877883d",
+     "336": "7e405c3e",
+     "420": "7eaf0dbe",
+     "504": "1a821bbe",
+     "588": "4b4e04bf",
+     "672": "50012e3d",
+     "756": "46ca653d",
+     "84": "7f55ec3c",
+     "924": "0953663d",
+     "980": "a5e712bf",
+     "981": "5631303e",
+     "982": "ac3bce3c",
+     "983": "551c283d",
+     "984": "6396b2bb",
+     "985": "6b0426bd",
+     "986": "3471b5be",
+     "988": "729dbbbe",
+     "989": "f6319f3d",
+     "991": "a165eebe",
+     "992": "4a328e3d",
+     "993": "9d56cb3d",
+     "994": "2655afbc"
+    },
+    "visits": {
+     "0": 6,
+     "1115": 9,
+     "336": 2,
+     "420": 2,
+     "504": 1,
+     "588": 1,
+     "672": 6,
+     "756": 8,
+     "84": 10,
+     "924": 6,
+     "980": 1,
+     "981": 32,
+     "982": 4,
+     "983": 11,
+     "984": 8,
+     "985": 4,
+     "986": 2,
+     "988": 1,
+     "989": 12,
+     "991": 1,
+     "992": 16,
+     "993": 8,
+     "994": 8
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "16ced23c",
+    "values": {
+     "0": "6c6dadbe",
+     "1000": "2bb403bf",
+     "1003": "762f0fbf",
+     "1349": "760a293e",
+     "168": "768c0c3e",
+     "252": "48d0e3bd",
+     "336": "8a179a3d",
+     "420": "f554d13c",
+     "504": "b0fb0dbf",
+     "84": "5e35f43c",
+     "924": "f06390bc",
+     "981": "fb8a4bbe",
+     "982": "5812be3b",
+     "984": "64edbc3c",
+     "985": "c0ff023e",
+     "986": "52933dbe",
+     "987": "273937bd",
+     "989": "df1f123d",
+     "990": "28ef803d",
+     "992": "bc4800bf",
+     "993": "889602bf",
+     "994": "7ee9f9be"
+    },
+    "visits": {
+     "0": 2,
+     "1000": 1,
+     "1003": 1,
+     "1349": 6,
+     "168": 16,
+     "252": 4,
+     "336": 21,
+     "420": 17,
+     "504": 1,
+     "84": 10,
+     "924": 3,
+     "981": 2,
+     "982": 15,
+     "984": 10,
+     "985": 26,
+     "986": 1,
+     "987": 7,
+     "989": 8,
+     "990": 5,
+     "992": 1,
+     "993": 1,
+     "994": 1
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "5a61873d",
+    "values": {
+     "1001": "6849eb3d",
+     "1002": "ae0193bd",
+     "1115": "c8123e3c",
+     "1118": "491319be",
+     "1120": "fc07d33d",
+     "1344": "7a6e90bd",
+     "1347": "90dbf63b",
+     "1351": "9659a8bd",
+     "252": "4eca673e",
+     "336": "bb76b9bd",
+     "420": "0453003e",
+     "504": "f886843d",
+     "588": "148bc4bd",
+     "672": "7bd0e83d",
+     "756": "67de01bf",
+     "924": "1eb6e5be",
+     "980": "134b443d",
+     "982": "2c2a16bd",
+     "983": "224a0a3e",
+     "985": "5f559abb",
+     "986": "aed9253d",
+     "988": "336f8c3d",
+     "990": "de8a1f3e",
+     "991": "9758e53d",
+     "993": "9f99fdbe",
+     "994": "fe55f2be",
+     "999": "9c79353e"
+    },
+    "visits": {
+     "1001": 11,
+     "1002": 5,
+     "1115": 7,
+     "1118": 2,
+     "1120": 12,
+     "1344": 2,
+     "1347": 4,
+     "1351": 4,
+     "252": 5,
+     "336": 1,
+     "420": 2,
+     "504": 7,
+     "588": 2,
+     "672": 16,
+     "756": 1,
+     "924": 1,
+     "980": 6,
+     "982": 2,
+     "983": 10,
+     "985": 3,
+     "986": 11,
+     "988": 7,
+     "990": 9,
+     "991": 21,
+     "993": 1,
+     "994": 1,
+     "999": 6
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "50acb33c",
+    "values": {
+     "0": "7aa254bd",
+     "1000": "b3bf0ebd",
+     "1002": "bed0cd3d",
+     "1004": "48d5df3d",
+     "1123": "4350063d",
+     "1353": "19b323be",
+     "1356": "49ae64bd",
+     "252": "48ff16bd",
+     "336": "5fb61c3d",
+     "420": "6e5269bd",
+     "504": "d9d297bd",
+     "588": "9b6016bf",
+     "672": "67b449be",
+     "756": "ae88ad3d",
+     "924": "e3f9cfbb"
+    },
+    "visits": {
+     "0": 11,
+     "1000": 13,
+     "1002": 30,
+     "1004": 14,
+     "1123": 13,
+     "1353": 5,
+     "1356": 8,
+     "252": 3,
+     "336": 9,
+     "420": 4,
+     "504": 5,
+     "588": 1,
+     "672": 3,
+     "756": 29,
+     "924": 11
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "1c5287bc",
+    "values": {
+     "0": "f7f9fdbc",
+     "1115": "9f7f82be",
+     "1118": "c644cabe",
+     "1119": "f68fe2bd",
+     "1205": "611f7bbd",
+     "1349": "1664c63c",
+     "1351": "fb1f98be",
+     "168": "bea13e3c",
+     "252": "7fd48e3d",
+     "504": "d4141ebe",
+     "588": "7c8cb7bd",
+     "672": "adf2cfbc",
+     "756": "ae5303be",
+     "84": "2f7fa43c",
+     "924": "c2125bbd"
+    },
+    "visits": {
+     "0": 14,
+     "1115": 2,
+     "1118": 1,
+     "1119": 8,
+     "1205": 9,
+     "1349": 38,
+     "1351": 3,
+     "168": 17,
+     "252": 18,
+     "504": 2,
+     "588": 4,
+     "672": 10,
+     "756": 4,
+     "84": 19,
+     "924": 10
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "0e53c1bc",
+    "values": {
+     "0": "0dab043a",
+     "168": "8593fabb",
+     "252": "17ee9c3d",
+     "336": "c8cbabbe",
+     "420": "4e63b1be",
+     "504": "9e1291bd",
+     "588": "46b50abe",
+     "672": "395326bd",
+     "756": "1fc460be",
+     "924": "6aace73c"
+    },
+    "visits": {
+     "0": 37,
+     "168": 10,
+     "252": 15,
+     "336": 2,
+     "420": 3,
+     "504": 11,
+     "588": 8,
+     "672": 19,
+     "756": 8,
+     "924": 46
+    }
+   },
+   {
+    "reused": false,
+    "root_value": "e1c5f33c",
+    "values": {
+     "0": "8ac82e3e",
+     "168": "40f73fba",
+     "252": "05062ebe",
+     "336": "197776bd",
+     "420": "0ad605bf",
+     "504": "9cb3ad3d",
+     "588": "c23a853b",
+     "672": "ca719d3c",
+     "756": "68ba1b3d",
+     "84": "8a98e2be"
+    },
+    "visits": {
+     "0": 23,
+     "168": 12,
+     "252": 5,
+     "336": 10,
+     "420": 3,
+     "504": 38,
+     "588": 18,
+     "672": 28,
+     "756": 21,
+     "84": 1
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "d30994bd",
+    "values": {
+     "0": "ed4786bd",
+     "168": "9d30a5bd",
+     "252": "d9605fbd",
+     "336": "791d16bb",
+     "420": "a6a6ecbd",
+     "504": "ecb14abe",
+     "588": "9550183d",
+     "672": "24b365be",
+     "756": "14e152be",
+     "84": "d816bb3d"
+    },
+    "visits": {
+     "0": 34,
+     "168": 12,
+     "252": 21,
+     "336": 12,
+     "420": 14,
+     "504": 9,
+     "588": 32,
+     "672": 11,
+     "756": 16,
+     "84": 5
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "406b2e3c",
+    "values": {
+     "0": "20291dbe",
+     "1201": "13641dbe",
+     "168": "2f1fa73c",
+     "252": "293ead3d",
+     "336": "4baa3a3d",
+     "420": "b8876f3d",
+     "504": "a2bae13c",
+     "588": "1c4cc2bd",
+     "756": "d1d4753d",
+     "84": "e4d360bd"
+    },
+    "visits": {
+     "0": 4,
+     "1201": 9,
+     "168": 14,
+     "252": 17,
+     "336": 24,
+     "420": 42,
+     "504": 27,
+     "588": 15,
+     "756": 4,
+     "84": 10
+    }
+   },
+   {
+    "reused": true,
+    "root_value": "3ac33bbc",
+    "values": {
+     "1": "37411cbe",
+     "1310": "606104be",
+     "170": "16a0b63d",
+     "171": "c0049cbd",
+     "172": "dc43dfbd",
+     "173": "e6b42dbe",
+     "2": "8d4b12bf",
+     "3": "e7d3bcbd",
+     "337": "24c68bbd",
+     "338": "3bdc07bf",
+     "340": "1327643d",
+     "341": "10e3e7bd",
+     "5": "1a98813d",
+     "589": "e7ee15bf",
+     "590": "ff95943b",
+     "591": "561689be",
+     "592": "6f5a913d",
+     "594": "a16ea4be",
+     "6": "32320c3c"
+    },
+    "visits": {
+     "1": 8,
+     "1310": 4,
+     "170": 24,
+     "171": 5,
+     "172": 3,
+     "173": 6,
+     "2": 1,
+     "3": 7,
+     "337": 4,
+     "338": 1,
+     "340": 19,
+     "341": 2,
+     "5": 8,
+     "589": 1,
+     "590": 22,
+     "591": 1,
+     "592": 24,
+     "594": 2,
+     "6": 21
+    }
+   }
+  ]
+ }
+}

@@ -49,7 +49,7 @@
 以下は当時の対象commit・環境・判断を記録した資料です。現在の導入手順や最新HEADの測定値はREADMEとベンチマーク資料から確認してください。記録中の「承認待ち」「未完了」などは、その記録時点の状態です。
 
 - [リリース検証](release_validation.md)
-- [リファクタリング計画・完了記録](refactoring_plan_v2.md) / [フェーズ別記録](refactoring_plan/README.md)
+- [第3次リファクタリング計画（2026-12-18）](refactoring_plan_v3.md) / [第2次計画・完了記録](refactoring_plan_v2.md) / [フェーズ別記録](refactoring_plan/README.md)
 - [MCTS高速化](mcts_hotpath_optimizations.md)
 - [ホットスポット高速化のレビューと実施結果（2026-10-04）](speed_review_20261004.md)
 - [性能実験の記録ディレクトリ](performance_experiments/)
