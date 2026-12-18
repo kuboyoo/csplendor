@@ -2,18 +2,35 @@
 
 ## 未出荷：詰み探索の判定の誤りを直す（2026-12-18）
 
-第3次リファクタリング計画 §4 の 1〜3。`tests/test_mate_brute_force.py` の総当たり（通常の遷移）と突き合わせた。
+第3次リファクタリング計画 §4 の 1〜3 と、その後の別のレビューで見つかった攻め側の手の固定の誤り。
+`tests/test_mate_brute_force.py` の総当たり（通常の遷移、深さ 2 を含む）と突き合わせた。
 
 - 守り側の最終応手カットは、千日手の判定区間に 3 回出た局面があるときは使わない。守り側が 4 回目で引き分けにできる局面を
   PROVEN にしていた。
 - 攻め側の手が固定された節点（根の `required_root_action`、候補手順の strict prefix）では、最終ラウンドの直接判定と全手の
   展開を使わない。固定した手で勝てなくても別の手で勝てれば PROVEN を返していた。
 - 証明 DAG の最終ラウンドの要約節点が、返却待ちに入る手で作成を中断していた。返却と続く貴族選択を終局までたどる。
+- 攻め側の手の固定（`doc/mate_usage.md`「攻め側の手の固定」）:
+  - 根は探索の入口が明示する。経路が空の節点を根とみなしていたので、`required_root_action` を付けると主手順が途中で
+    切れ、証明 DAG の作成が失敗していた（上の修正で入った誤り）。
+  - strict prefix の i 番目の手は攻め側の i 番目の手番の最初の決定だけを固定し、同じ手番の返却・貴族選択は固定しない。
+    以前は保留の決定にも同じ手を要求して詰みを見逃していた。`scripts/dfpn_mate_solver.py` も候補手順から各手番の
+    最初の決定だけを渡す。
+  - 守り側の最終応手カットは、次の攻め側の手番が prefix で固定されていれば使わない。固定した取得の手のあとでも
+    攻め側が勝つ購入を指せるとみなして PROVEN を返していた。
+  - C++ の `RevealVerifiedSolver::solve` は、攻め手を固定・制限した探索のあと厳密表の反証を除く。同じ解決器で続けて
+    `solve_reusing_exact_cache` を呼ぶと、固定の下の反証を読んでいた（Python からは届かない）。
 
-English: three mate-search verdict fixes. The defender's last-reply cut no
-longer proves a node whose repetition window holds a position three times; a
+English: mate-search verdict fixes. The defender's last-reply cut no longer
+proves a node whose repetition window holds a position three times; a
 final-round root honours `required_root_action` (and strict preferred
-prefixes); the final-round proof DAG follows a pending token return.
+prefixes); the final-round proof DAG follows a pending token return. The
+search root is now explicit (re-searches for the line and the proof DAG no
+longer count as the root); a strict prefix fixes only the first decision of
+each attacker turn; the last-reply cut is not used when the next attacker
+turn is fixed; `RevealVerifiedSolver::solve` forgets refutations made with
+fixed or restricted attacker moves.
+
 ## 未出荷：V3 探索の不具合を直す（2026-12-18）
 
 - めくれの列挙で全部のめくれが終局（または再利用した木で評価済み）だった探索は、評価の行を作らないのに 1 行と数えて

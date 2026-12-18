@@ -19,6 +19,7 @@
 #include <chrono>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <tuple>
@@ -72,6 +73,7 @@ public:
   RevealVerifiedSearchResult solve(const Game &input) {
     max_cache_states_ = 0;
     Game game = begin_search(input);
+    const ForgetRestrictedRefutations forget_restricted_refutations{*this};
 
     RevealVerifiedSearchResult result;
     result.attacker = attacker_;
@@ -132,17 +134,10 @@ public:
     RevealVerifiedSearchResult result;
     result.attacker = attacker_;
     result.depth = depth_;
-    // Runs on every exit, including exceptions other than search limits.
-    struct ForgetRestrictedRefutations {
-      Impl &impl;
-      ~ForgetRestrictedRefutations() {
-        if (impl.restricted_attacker_actions())
-          impl.forget_exact_refutations();
-      }
-    } forget_restricted_refutations{*this};
+    const ForgetRestrictedRefutations forget_restricted_refutations{*this};
     try {
       DepthPath path(path_reserve_capacity(depth_));
-      const ForceStatus status = forced_win(game, path, depth_, true);
+      const ForceStatus status = forced_win(game, path, depth_, true, true);
       result.proven = status == ForceStatus::PROVEN;
       result.reason = result.proven ? "all_reveals_verified"
                                     : "candidate_mate_not_verified";
@@ -184,12 +179,25 @@ public:
 
   void clear_exact_cache() { exact_memo_.clear(); }
 
-  // A search that drops attacker actions (no-take probe, top-k hints) proves
-  // soundly but refutes only its restricted game. Its refutations must not
-  // outlive the search in the cache shared with later exhaustive searches.
+  // A search that drops or fixes attacker actions (no-take probe, top-k
+  // hints, the required root action, the strict prefix) proves soundly but
+  // refutes only its restricted game. Its refutations must not outlive the
+  // search in the exact table a later search on this solver reuses.
   bool restricted_attacker_actions() const {
-    return no_take_probe_ || (order_hints_ && hint_restrict_top_k_ > 0);
+    return no_take_probe_ || (order_hints_ && hint_restrict_top_k_ > 0) ||
+           required_root_action_ != UINT64_MAX ||
+           strict_preferred_prefix() > 0;
   }
+
+  // Runs on every exit of a search, including exceptions other than search
+  // limits.
+  struct ForgetRestrictedRefutations {
+    Impl &impl;
+    ~ForgetRestrictedRefutations() {
+      if (impl.restricted_attacker_actions())
+        impl.forget_exact_refutations();
+    }
+  };
 
   void forget_exact_refutations() {
     exact_memo_.erase_if([](const ExactDepthStateKey &,
@@ -250,7 +258,7 @@ public:
     }
     try {
       DepthPath path(path_reserve_capacity(depth_));
-      const ForceStatus status = forced_win(game, path, depth_, false);
+      const ForceStatus status = forced_win(game, path, depth_, false, true);
       result.proven = status == ForceStatus::PROVEN;
       if (result.proven) {
         if (!game.is_game_over())
@@ -354,7 +362,7 @@ private:
         depth_ >= csplendor::solver_internal::PARALLEL_MATE_MIN_DEPTH)
       return search_root_parallel(game, exact, jobs);
     DepthPath path(path_reserve_capacity(depth_));
-    return forced_win(game, path, depth_, exact);
+    return forced_win(game, path, depth_, exact, true);
   }
 
   Game begin_search(const Game &input, bool clear_memo = true) {
@@ -596,6 +604,7 @@ private:
     DepthPath path;
     int depth = 0;
     bool exact = false;
+    bool is_root = false; // the search root (not every node with no path)
   };
   using SplitNodeExpansion =
       csplendor::solver_internal::SplitExpansion<OrderedAction, DepthStateKey>;
@@ -685,6 +694,7 @@ private:
       handles.push_back(&adapter);
 
     SplitNode root;
+    root.is_root = true;
     root.game = game.clone_light();
     root.game.board.hash(); // read by several threads: cache it now
     root.reveal_state = reveal_state_;
@@ -771,14 +781,14 @@ private:
     StateKey state;
     bool last_move = false;
     const auto open = [&](auto &table) {
-      if (decide_before_moves(game, path, node.depth, node.exact, table,
-                              state, last_move, out.status)) {
+      if (decide_before_moves(game, path, node.depth, node.exact, node.is_root,
+                              table, state, last_move, out.status)) {
         out.decided = true;
         return;
       }
       std::vector<OrderedAction> actions;
-      fill_node_moves(game, path, node.depth, node.exact, state, last_move,
-                      actions);
+      fill_node_moves(game, node.is_root, node.depth, node.exact, state,
+                      last_move, actions);
       if (actions.empty()) {
         using MemoEntry = typename std::decay_t<decltype(table)>::mapped_type;
         ++stats_.terminal_nodes;
@@ -844,7 +854,7 @@ private:
     if (!apply_split_edge(game, expansion.branches[branch], outcome, depth,
                           exact))
       throw std::logic_error("parallel mate search could not replay a move");
-    const ForceStatus status = forced_win(game, path, depth, exact);
+    const ForceStatus status = forced_win(game, path, depth, exact, false);
     if (outcome == csplendor::solver_internal::SPLIT_BLANK)
       stats_.blank_cut_proofs += status == ForceStatus::PROVEN;
     return status;
@@ -1119,15 +1129,21 @@ private:
     return depth * 4 + 4;
   }
 
+  // `is_root`: the node is the search root (doc/mate_usage.md「攻め側の手の
+  // 固定」); the line, the proof DAG and the frontier search other nodes
+  // again from an empty path.
   ForceStatus forced_win(Game &game, DepthPath &path, int depth,
-                         bool exact_refinement) {
+                         bool exact_refinement, bool is_root) {
     if (shared_ != nullptr)
       return exact_refinement
-                 ? forced_win_with_memo(game, path, depth, true, shared_->exact)
-                 : forced_win_with_memo(game, path, depth, false, shared_->blank);
+                 ? forced_win_with_memo(game, path, depth, true, is_root,
+                                        shared_->exact)
+                 : forced_win_with_memo(game, path, depth, false, is_root,
+                                        shared_->blank);
     if (exact_refinement)
-      return forced_win_with_memo(game, path, depth, true, exact_memo_);
-    return forced_win_with_memo(game, path, depth, false, memo_);
+      return forced_win_with_memo(game, path, depth, true, is_root,
+                                  exact_memo_);
+    return forced_win_with_memo(game, path, depth, false, is_root, memo_);
   }
 
   // The exact table of this search: the shared one in a parallel search.
@@ -1141,7 +1157,7 @@ private:
   // node's key and `last_move` whether only winning last moves are generated.
   template <typename MemoType>
   bool decide_before_moves(Game &game, const DepthPath &path, int depth,
-                           bool exact_refinement, MemoType &memo,
+                           bool exact_refinement, bool is_root, MemoType &memo,
                            StateKey &state, bool &last_move,
                            ForceStatus &decided) {
     const TerminalResult terminal{game.is_game_over(), game.winner(),
@@ -1163,7 +1179,7 @@ private:
     // are fixed is expanded as usual.
     const bool final_round_rules =
         can_resolve_final_round(game) &&
-        !attacker_moves_fixed(game, depth, path.empty());
+        !attacker_moves_fixed(game, depth, is_root);
     if (final_round_rules) {
       ForceStatus direct = ForceStatus::UNKNOWN;
       if (resolve_final_round_direct(game, direct, exact_refinement)) {
@@ -1239,7 +1255,7 @@ private:
 
   // A node's moves in visiting order, all generated at once (the eager path;
   // the lazy path of a defender yields the same order group by group).
-  void fill_node_moves(const Game &game, const DepthPath &path, int depth,
+  void fill_node_moves(const Game &game, bool is_root, int depth,
                        bool exact_refinement, const StateKey &state,
                        bool last_move, std::vector<OrderedAction> &actions) {
     const bool attacker_node = game.current_player() == attacker_;
@@ -1261,26 +1277,27 @@ private:
       if (exhaustive_attacker_actions_ &&
           !strict_preferred_attacker_actions_ &&
           strict_preferred_attacker_prefix_ == 0 &&
-          !(path.empty() && required_root_action_ != UINT64_MAX))
+          !(is_root && required_root_action_ != UINT64_MAX))
         prefer_candidate_action(actions, depth);
       else
 #endif
-        actions = forced_attacker_actions(game, actions, depth, path.empty());
+        actions = forced_attacker_actions(game, actions, depth, is_root);
     }
     stats_.legal_moves += actions.size();
   }
 
   template <typename MemoType>
   ForceStatus forced_win_with_memo(Game &game, DepthPath &path, int depth,
-                                   bool exact_refinement, MemoType &memo) {
+                                   bool exact_refinement, bool is_root,
+                                   MemoType &memo) {
     check_limits();
     ++stats_.nodes;
 
     StateKey state;
     bool last_move = false;
     ForceStatus early = ForceStatus::UNKNOWN;
-    if (decide_before_moves(game, path, depth, exact_refinement, memo, state,
-                            last_move, early))
+    if (decide_before_moves(game, path, depth, exact_refinement, is_root, memo,
+                            state, last_move, early))
       return early;
     const DepthStateKey path_key{state, depth};
     using MemoKey = typename MemoType::key_type;
@@ -1303,7 +1320,7 @@ private:
     const bool lazy = !attacker_node && lazy_replies_apply(game) &&
                       prefer_remembered_replies(replies, state, depth, front);
     if (!lazy) {
-      fill_node_moves(game, path, depth, exact_refinement, state, last_move,
+      fill_node_moves(game, is_root, depth, exact_refinement, state, last_move,
                       actions);
       if (actions.empty()) {
         ++stats_.terminal_nodes;
@@ -1337,8 +1354,8 @@ private:
       bool has_representative_reveal = false;
       const auto visit_outcome = [&](int reveal_card) {
         const int next_depth = child_depth(depth, current_player, game);
-        const ForceStatus child = forced_win_with_memo(game, path, next_depth,
-                                                       exact_refinement, memo);
+        const ForceStatus child = forced_win_with_memo(
+            game, path, next_depth, exact_refinement, false, memo);
         if (!has_representative_reveal) {
           representative_reveal = reveal_card;
           has_representative_reveal = true;
@@ -1361,7 +1378,7 @@ private:
         if (!apply_action_tracked(blank, action))
           return false;
         const int next_depth = child_depth(depth, current_player, blank);
-        const bool proven = forced_win(blank, path, next_depth, false) ==
+        const bool proven = forced_win(blank, path, next_depth, false, false) ==
                             ForceStatus::PROVEN;
         stats_.blank_cut_proofs += proven;
         return proven;
@@ -1495,12 +1512,14 @@ private:
   // Defender's last-reply cut (doc/mate_usage.md「守り側の最終応手カット」):
   // the defender is to move outside the final round with no pending decision
   // and the attacker has one move left after the reply. The cut applies no
-  // reply, so it is not used when a reply may draw by repetition.
+  // reply, so it is not used when a reply may draw by repetition; it assumes
+  // any attacker move next, so not when the prefix fixes that move.
   bool last_reply_cut_applies(const Game &game, int depth) const {
     return depth == 1 && game.current_player() != attacker_ &&
            !game.board.final_round && !game.board.waiting_noble &&
            !game.board.waiting_return &&
-           !game.board.repetition_draw_within_reach();
+           !game.board.repetition_draw_within_reach() &&
+           !prefix_fixes_turn(depth);
   }
 
   bool attacker_wins_after_any_reply(const Game &game,
@@ -2488,45 +2507,47 @@ private:
                : strict_preferred_attacker_prefix_;
   }
 
-  // Whether the caller fixed the attacker's moves at this node (the required
-  // root action, or the strict preferred prefix): the verdict is then about
-  // those moves only.
-  bool attacker_moves_fixed(const Game &game, int depth, bool is_root) const {
-    if (game.current_player() != attacker_)
-      return false;
-    if (is_root && required_root_action_ != UINT64_MAX)
-      return true;
+  // Whether the strict prefix fixes the attacker turn at `depth` (turns are
+  // counted as the depth counts them).
+  bool prefix_fixes_turn(int depth) const {
     const int index = depth_ - depth;
     return index >= 0 && static_cast<size_t>(index) < strict_preferred_prefix();
+  }
+
+  // The move the caller fixed at this node (doc/mate_usage.md「攻め側の手の
+  // 固定」): the required root action at the root, else the strict prefix's
+  // move for the first decision of each attacker turn; the pending decisions
+  // of the same turn stay free. A prefix longer than the preferred list fixes
+  // a code no action has.
+  std::optional<uint64_t> fixed_attacker_action(const Game &game, int depth,
+                                                bool is_root) const {
+    if (game.current_player() != attacker_)
+      return std::nullopt;
+    if (is_root && required_root_action_ != UINT64_MAX)
+      return required_root_action_;
+    if (!prefix_fixes_turn(depth) || (!is_root && has_pending_decision(game)))
+      return std::nullopt;
+    const size_t index = static_cast<size_t>(depth_ - depth);
+    return index < preferred_attacker_actions_.size()
+               ? preferred_attacker_actions_[index]
+               : UINT64_MAX;
+  }
+
+  bool attacker_moves_fixed(const Game &game, int depth, bool is_root) const {
+    return fixed_attacker_action(game, depth, is_root).has_value();
   }
 
   std::vector<OrderedAction>
   forced_attacker_actions(const Game &game,
                           const std::vector<OrderedAction> &actions, int depth,
                           bool is_root = false) {
-    if (is_root && required_root_action_ != UINT64_MAX) {
+    if (const auto fixed = fixed_attacker_action(game, depth, is_root)) {
       std::vector<OrderedAction> required;
       std::copy_if(actions.begin(), actions.end(), std::back_inserter(required),
                    [&](const OrderedAction &action) {
-                     return action.code == required_root_action_;
+                     return action.code == *fixed;
                    });
       return required;
-    }
-    const size_t strict_prefix = strict_preferred_prefix();
-    if (strict_prefix > 0) {
-      const int index = depth_ - depth;
-      if (index >= 0 && static_cast<size_t>(index) < strict_prefix) {
-        if (index >= static_cast<int>(preferred_attacker_actions_.size()))
-          return {};
-        const uint64_t preferred = preferred_attacker_actions_[index];
-        std::vector<OrderedAction> required;
-        std::copy_if(actions.begin(), actions.end(),
-                     std::back_inserter(required),
-                     [&](const OrderedAction &action) {
-                       return action.code == preferred;
-                     });
-        return required;
-      }
     }
 
     if (exhaustive_attacker_actions_) {
@@ -3188,7 +3209,7 @@ private:
                                    : child_depth(depth, current_player, game);
           DepthPath child_path(path_reserve_capacity(next_depth));
           const ForceStatus child_status =
-              forced_win(game, child_path, next_depth, false);
+              forced_win(game, child_path, next_depth, false, false);
           if (child_status != ForceStatus::PROVEN) {
             all_children_proven = false;
             return false;
@@ -3552,7 +3573,7 @@ private:
       CSPLENDOR_PERF_INC(SolverTtHits);
     if (found == nullptr || found->status() != ForceStatus::PROVEN) {
       DepthPath path(path_reserve_capacity(depth));
-      const ForceStatus refined = forced_win(game, path, depth, false);
+      const ForceStatus refined = forced_win(game, path, depth, false, id == 0);
       if (refined != ForceStatus::PROVEN)
         throw ProofDagBuildAborted("proof DAG reveal refinement failed");
       CSPLENDOR_PERF_TT_PROBE_SCOPE(refined_proof_memo_probe);
@@ -3664,7 +3685,8 @@ private:
         bool searched = true;
         try {
           DepthPath path(path_reserve_capacity(depth));
-          forced_win_with_memo(game, path, depth, exact_refinement, scratch);
+          forced_win_with_memo(game, path, depth, exact_refinement, false,
+                               scratch);
         } catch (const SearchLimitExceeded &) {
           searched = false;
         }

@@ -588,10 +588,15 @@ def solve_reveal_verified_mate(
         if options.max_nodes
         else 0
     )
+    # The first decision of each attacker turn: a pending return or noble
+    # choice follows its move by the same player (doc/mate_usage.md
+    # 「攻め側の手の固定」).
+    line = candidate_tree.get("line", [])
     preferred_attacker_actions = [
         int(entry["action"]["pack"])
-        for entry in candidate_tree.get("line", [])
+        for index, entry in enumerate(line)
         if int(entry["player"]) == attacker
+        and (index == 0 or int(line[index - 1]["player"]) != attacker)
     ]
 
     def run_full_verification(

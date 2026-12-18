@@ -1215,6 +1215,32 @@ void test_winning_last_move_codes_match_filtered_legal_codes() {
 
 } // namespace
 
+// A solve() with fixed attacker moves refutes only under the restriction, so
+// a later search reusing the exact table must not read those refutations
+// (doc/mate_usage.md「制限つき探索と置換表」). P0 (12 points, bonuses that pay
+// for every card, no noble on the board) wins at once by buying a level-3
+// card; a fixed take does not.
+void test_fixed_move_refutations_do_not_outlive_the_search() {
+  Game game(0);
+  Board &board = game.board.begin_editor_mutation();
+  board.players[0].points = 12;
+  board.players[0].bonuses = {10, 10, 10, 10, 10};
+  board.players[0].sync_packed();
+  board.nobles.clear(); // no noble ends a take at 15
+  uint64_t take = UINT64_MAX;
+  for (const Action &action : game.legal_actions())
+    if (action.type == TAKE_DIFFERENT && take == UINT64_MAX)
+      take = action.pack();
+  require(take != UINT64_MAX, "the attacker can take tokens");
+  RevealVerifiedSolver free_search(0, 1, 0, 0.0);
+  require(free_search.solve(game).proven, "a level-3 purchase wins");
+  RevealVerifiedSolver fixed(0, 1, 0, 0.0, {}, false, 100000, 500000, take,
+                             false, 0, true, true);
+  require(!fixed.solve(game).proven, "a fixed take does not win");
+  require(fixed.solve_reusing_exact_cache(game, 1, 0, 0.0).proven,
+          "the search after the fixed one is not restricted");
+}
+
 int main() {
   try {
     test_public_solver_value_contracts();
@@ -1236,6 +1262,7 @@ int main() {
     test_reveal_solver_sidecar_restores_on_node_limit();
     test_proof_dag_builder_owns_limits();
     test_winning_last_move_codes_match_filtered_legal_codes();
+    test_fixed_move_refutations_do_not_outlive_the_search();
   } catch (const std::exception &exc) {
     std::cerr << exc.what() << '\n';
     return 1;
