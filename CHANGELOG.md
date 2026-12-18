@@ -1,5 +1,20 @@
 # 変更履歴 / Changelog
 
+## 未出荷：V3 探索の不具合を直す（2026-12-18）
+
+- めくれの列挙で全部のめくれが終局（または再利用した木で評価済み）だった探索は、評価の行を作らないのに 1 行と数えて
+  いたため、予算を残して空のバッチを返すことがあった。行を作らない探索は数えず、`collect()` は予算が残る限り続ける。
+  `chance_enumeration_depth=0`（dlsplendor とサイトの既定）では起きない。
+- `set_root_visit_floor`: root がまだ評価されていない新しい木では、root の評価に使う 1 回を残りから引いて検査する
+  （予算 1・下限 1 を受け付けて訪問 0 になっていた）。root で合法でない行動 ID は `ValueError` にする（黙って無視していた）。
+- `advance_game`: 支払いモード・補充モードが前の root と違う局面では木を再利用しない（合法手が変わり、合法手が候補から
+  消えることがあった）。
+
+English: V3 `collect()` no longer returns an empty batch while budget remains
+(chance enumeration whose reveals are all known), root visit floors reserve
+the root's own evaluation of a new tree and reject illegal ids, and
+`advance_game` does not reuse a tree across payment/refill modes.
+
 ## 未出荷：C++ 版の df-pn を削除（2026-12-18）
 
 - 詰み探索の `algorithm="dfpn"` を削除した（オーナーの判断）。2026-11-07 の計測で深さ3〜4 は DFS の 0.64〜0.87 倍の

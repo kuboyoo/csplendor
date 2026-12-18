@@ -487,7 +487,10 @@ public:
             }
             if (enumerate_chance(chance_index, before_, chosen_action, actor,
                                  path, batch, pending, stats)) {
-              ++produced;
+              // Every reveal already known (terminal or reused): the node
+              // completed without a row, so this simulation produced nothing.
+              if (nodes_[chance_index].pending)
+                ++produced;
               finished = true;
               break;
             }
@@ -616,6 +619,10 @@ public:
                    uint64_t seed, bool root_noise, int num_simulations) {
     if (pending_count_ != 0 || actions.empty() || new_root.is_game_over())
       return false;
+    // The modes change the legal actions, so a tree built under others does not fit.
+    if (new_root.simple_payment_mode != root_.simple_payment_mode ||
+        new_root.blank_refill_mode != root_.blank_refill_mode)
+      return false;
     Game replay = root_.clone_light();
     int32_t current = root_index_;
     std::vector<LegalAction> legal;
@@ -735,14 +742,20 @@ public:
 
   // Compulsory root comparisons: each action receives at least `visits`
   // additional root visits (on top of visits it already has) before ordinary
-  // PUCT resumes. The total must fit in the simulations still to run; on error
-  // the previous floors stay. Mirrors MCTS._prepare_root_visit_floor.
+  // PUCT resumes. The actions must be legal at the root and the total must fit
+  // in the simulations still to run, less the root's own evaluation while the
+  // root is not expanded; on error the previous floors stay.
   void set_root_visit_floor(const std::vector<std::pair<int32_t, int>> &requested) {
+    std::vector<int32_t> legal;
+    auto collect_legal = [&legal](int id, const Action &) { legal.push_back(id); };
+    ActionEncoderV5::for_each_legal_with_id(root_, collect_legal);
     std::vector<Floor> floors;
     int total = 0;
     for (const auto &[action_id, visits] : requested) {
       if (visits < 0)
         throw std::invalid_argument("root visit floor must be non-negative");
+      if (std::find(legal.begin(), legal.end(), action_id) == legal.end())
+        throw std::invalid_argument("root visit floor names an action that is not legal at the root");
       if (visits == 0)
         continue;
       total += visits;
@@ -752,7 +765,8 @@ public:
         existing = static_cast<int>(nodes_[edge->child].visits);
       floors.push_back(Floor{action_id, existing, existing + visits});
     }
-    if (total > budget_ - completed_)
+    const int root_evaluation = root().expanded ? 0 : 1;
+    if (total > budget_ - completed_ - root_evaluation)
       throw std::invalid_argument("root visit floors exceed the remaining simulation budget");
     floors_ = std::move(floors);
   }
