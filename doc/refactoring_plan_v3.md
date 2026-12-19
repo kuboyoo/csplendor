@@ -26,15 +26,16 @@
 
 2 層で固定する。
 
-1. **ビット一致層**（`tests/test_engine_golden.py`、正本は 2a83cc1 で採取）
+1. **ビット一致層**（`tests/test_engine_golden.py`、正本は 2a83cc1 で採取。V3 探索の記録だけ段 2 で取り直した）
    - 合法手の符号・V5 の ID・両視点の 196 特徴のダイジェストと、両プレイヤーの 316 次元の入力（V3 探索の葉と同じ並び）の
      ダイジェスト（後者は段 1 の第三者チェックで足した。値は 2a83cc1 のビルドで採った）。
    - dlsplendor の既定とサイトの既定の設定での V3 探索。木の再利用を含め、root の訪問数・Q・root の値を記録する。
    - 詰み探索（`jobs=1`、ノード上限だけ、`max_memo_states` を明示）。判定・ノード数・主手順と、深さ掃引の結果を記録する。
    - 削除とスイッチ整理の段では、この層が 1 つも変わらないことを門とする。
-   - V3 探索の記録は今のところ Linux（libstdc++）だけで比べる。`opponent_redeterminization` が山札を `std::shuffle` で
-     混ぜ直し、その混ぜ方が標準ライブラリ（libstdc++・libc++・MSVC・サイトの Emscripten）ごとに違うため（2026-12-18、
-     段 0 の CI で判明）。段 2 で自前の混ぜ方に替え、全 OS と WASM で比べる。
+   - すべての項目を全 OS で比べる。V3 探索の記録は、はじめ Linux（libstdc++）だけで比べていた。
+     `opponent_redeterminization` が山札を `std::shuffle` で混ぜ直し、その混ぜ方が標準ライブラリ（libstdc++・libc++・
+     MSVC・サイトの Emscripten）ごとに違ったため（2026-12-18、段 0 の CI で判明）。段 2 で `portable_rng.h` の
+     混ぜ方に替えて V3 探索の記録だけを取り直し、WASM でも同じ値になることを確かめた。
 2. **判定層**（`tests/test_mate_brute_force.py`、常設）
    - 詰み探索の PROVEN を、通常の遷移（千日手・最終ラウンド・保留の決定を含む）による総当たりと突き合わせる。
    - golden は不具合も固定してしまうので、修正の正しさはこちらで確かめる。
@@ -76,10 +77,14 @@
   結果、693 件すべてが一致した。合わないスイッチはなかったので、すべて消す。同じ仕事を手元の Python 版（ON の側）でも
   流した。V3 探索は `opponent_redeterminization` が有効な局だけ食い違い、それ以外（合法手・詰み・探り・
   `opponent_redeterminization` が無効な V3 探索）はすべて一致した。食い違いの原因は `std::shuffle` の実装の違い
-  （libstdc++ と libc++）で、下の混ぜ方の置き換えで直す。
+  （libstdc++ と libc++）で、下の混ぜ方の置き換えで直した。
   `CSPLENDOR_GROUP_TAKE_CANDIDATES` は visible_only solver だけのスイッチで、サイトには入っていない。
 - **最適化スイッチを消し、ON の側だけを残す**（ビット一致層は変わらない）。対象は CMake の 17 個のスイッチと、
   ON・OFF のビルドで同じコードにするための実行時のフラグ（`*_enabled`）。
+- **V3 の山札の混ぜ直しを OS によらない混ぜ方にする**（動きの変更）。`opponent_redeterminization` の混ぜ直しを
+  `std::shuffle` から `portable_shuffle`（`portable_rng.h`。決定化の `shuffled_clone` と同じもの）に替えた。
+  混ぜ直しのたびに探索の乱数から 1 つ値を引き、それを種にする。golden は V3 探索の記録だけを取り直し、合法手・
+  入力・詰み探索の記録は変わらない。上と同じ突き合わせで、WASM と Python 版の V3 探索が全 248 手で一致した。
 - **診断用のビルドも消す**。対象は `CSPLENDOR_PERF_INSTRUMENTATION`（`perf_counters`）と
   `CSPLENDOR_VERIFY_INCREMENTAL_HASH`・`VERIFY_REVEAL_SEARCH_STATE`・`VERIFY_SOLVER_ROLLBACK`・
   `VERIFY_REVEAL_SCORE_ORDER`。理由は、CI・テストのどれも有効にしておらず、正しさは golden・総当たり・native test の

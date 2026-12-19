@@ -108,6 +108,9 @@
 
 シミュレーション途中で手番が替わるたびに、両者に見えない山札の並びを混ぜ直す（相手手番での再決定化）には
 `opponent_redeterminization=True` を指定します（既定は `False`、dlsplendor とサイトは `True`）。
+混ぜ方は `portable_rng.h` の `portable_shuffle` で、種は探索の乱数から引きます。標準ライブラリによらないので、
+同じ種なら Linux・macOS・Windows・WASM で同じ探索になります（root の Dirichlet ノイズは `std::gamma_distribution`
+を使うので、ノイズを入れた探索は標準ライブラリによって変わります）。
 
 含まれないもの: 詰み探索、反復回避。これらは呼び出し側（dlsplendor）で必要に応じて重ねます。
 

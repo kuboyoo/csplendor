@@ -1,8 +1,9 @@
 # 変更履歴 / Changelog
 
-## 未出荷：最適化スイッチを消す（2026-12-19、第3次計画の段 2）
+## 未出荷：最適化スイッチを消し、V3 の混ぜ直しを OS によらなくする（2026-12-19、第3次計画の段 2）
 
-挙動は変えない（`tests/test_engine_golden.py` のビット一致層は同じ）。移行の手段は用意しない。
+挙動を変えるのは V3 の混ぜ直しだけ（下の最後の項）。ほかは `tests/test_engine_golden.py` のビット一致層が同じ。
+移行の手段は用意しない。
 
 - 最適化スイッチを消し、ON の側だけを残した。CMake の `CSPLENDOR_GROUP_TAKE_CANDIDATES`・`RETURN_RANK_SELECTION`・
   `INCREMENTAL_EXACT_HASH`・`NOBLE_ELIGIBILITY_TABLE`・`SINGLE_PASS_LEGAL_CODES`・`CLOSED_FORM_RETURN_COUNT`・
@@ -18,6 +19,12 @@
   `-D` なしと既定 ON の `-D` 付きで作り、合法手・状態・V3 探索・詰み探索・root の詰みの探りの 693 件を突き合わせ、
   すべて一致した（`doc/refactoring_plan_v3.md` 段 2）。
 - 命令数（`scripts/perf_instructions.py`、29e99fa との比較）は 0.985〜0.999 倍。
+- 挙動の変更: V3 探索の `opponent_redeterminization` が山札を混ぜ直す方法を、`std::shuffle` から `portable_rng.h` の
+  `portable_shuffle` に替えた（種は混ぜ直しのたびに探索の乱数から 1 つ引く）。`std::shuffle` は標準ライブラリごとに
+  混ぜ方が違い、同じ種でも Linux・macOS・Windows・サイトの WASM で探索が食い違っていた。替えた後は、同じ突き合わせで
+  WASM と Python 版の V3 探索が全 248 手で一致する。同じ種の探索の結果は前と変わる。
+  golden は `tests/data/engine_golden.json` に改名し、V3 探索の記録だけを取り直した（合法手・入力・詰み探索の記録は
+  同じ）。V3 探索の記録も全 OS で比べる。命令数は V3 探索が 0.982〜0.984 倍。
 
 ## 未出荷：CI に性能の検査を足す（2026-12-18）
 

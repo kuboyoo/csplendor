@@ -1,7 +1,9 @@
 """Bit-identical baseline of the engine as dlsplendor and the site use it (doc/refactoring_plan_v3.md 段 0).
 
-Recorded at 2a83cc1, before the refactoring. A change that alters these numbers is not a refactoring:
-it is a behaviour change and needs its own reason (then regenerate with ``python tests/test_engine_golden.py``).
+Recorded at 2a83cc1, before the refactoring; the V3 search traces were recorded again in 段 2, when the
+opponent redeterminization moved from std::shuffle to the portable shuffle. A change that alters these numbers
+is not a refactoring: it is a behaviour change and needs its own reason (then regenerate with
+``python tests/test_engine_golden.py``).
 """
 
 import hashlib
@@ -14,7 +16,7 @@ import pytest
 
 import csplendor as cs
 
-GOLDEN = Path(__file__).parent / "data" / "engine_golden_2a83cc1.json"
+GOLDEN = Path(__file__).parent / "data" / "engine_golden.json"
 
 
 def _pick(codes, seed, ply):
@@ -212,11 +214,6 @@ def test_model_input_is_unchanged(golden):
     assert _model_input_digest() == golden["model_input"]
 
 
-# opponent_redeterminization reshuffles the decks with std::shuffle, whose algorithm differs between
-# standard libraries (libstdc++, libc++, MSVC, and the site's Emscripten libc++). The trace is recorded
-# with libstdc++; doc/refactoring_plan_v3.md 段 2 replaces it with a portable shuffle.
-@pytest.mark.skipif(not sys.platform.startswith("linux"),
-                    reason="std::shuffle differs between standard libraries (trace recorded with libstdc++)")
 @pytest.mark.parametrize("variant,seed", SEARCH_VARIANTS)
 def test_production_search_is_unchanged(golden, variant, seed):
     assert _search_trace(variant, seed) == golden["search"][f"{variant}-{seed}"]

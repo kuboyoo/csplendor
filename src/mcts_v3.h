@@ -42,6 +42,7 @@
 #include "action.h"
 #include "action_encoder_v5.h"
 #include "game.h"
+#include "portable_rng.h"
 #include "state_encoder.h"
 #include <algorithm>
 #include <array>
@@ -898,10 +899,13 @@ private:
             config_.pending_decision_features};
   }
 
+  // The portable shuffle (not std::shuffle, which differs between standard libraries), seeded
+  // from the search's stream: the same search on every OS and in WASM.
   void reshuffle_decks(Game &world) {
     world.board.begin_unchecked_mutation();
+    PortableRng rng(rng_());
     for (int level = 0; level < 3; ++level)
-      std::shuffle(world.board.decks[level].begin(), world.board.decks[level].end(), rng_);
+      portable_shuffle(world.board.decks[level].begin(), world.board.decks[level].end(), rng);
   }
 
   double cpuct_scale(const Node &node, const std::vector<LegalAction> &legal) const {
