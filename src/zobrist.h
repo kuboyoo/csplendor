@@ -45,8 +45,12 @@ public:
   uint64_t turn[65536];
 
   Zobrist() {
-    std::mt19937_64 rng(42); // Fixed seed for consistency across runs
-    auto gen = [&]() { return std::uniform_int_distribution<uint64_t>()(rng); };
+    // Salts are raw std::mt19937_64 outputs, fixed by the standard on every
+    // platform (a full-range std::uniform_int_distribution is not: its
+    // algorithm is implementation-defined). libstdc++ returns the raw output
+    // for the full range, so these are the values it always produced.
+    std::mt19937_64 rng(42);
+    auto gen = [&]() { return rng(); };
 
     for (int l = 0; l < 3; ++l)
       for (int s = 0; s < 4; ++s)
@@ -78,9 +82,7 @@ public:
     for (int n = 0; n < 12; ++n)
       nobles_on_board[0][n] = gen();
     std::mt19937_64 noble_slot_rng(0x4e4f424c45534c4fULL);
-    auto gen_noble_slot = [&]() {
-      return std::uniform_int_distribution<uint64_t>()(noble_slot_rng);
-    };
+    auto gen_noble_slot = [&]() { return noble_slot_rng(); };
     for (int slot = 1; slot < 12; ++slot)
       for (int n = 0; n < 12; ++n)
         nobles_on_board[slot][n] = gen_noble_slot();
@@ -112,9 +114,7 @@ public:
     }
 
     std::mt19937_64 hidden_level_rng(0x48494444454e4c56ULL);
-    auto gen_hidden_level = [&]() {
-      return std::uniform_int_distribution<uint64_t>()(hidden_level_rng);
-    };
+    auto gen_hidden_level = [&]() { return hidden_level_rng(); };
     for (int player = 0; player < 2; ++player)
       for (int slot = 0; slot < 3; ++slot)
         for (int level = 0; level < 3; ++level)
@@ -124,7 +124,7 @@ public:
     final_round[1] = gen();
     std::mt19937_64 return_phase_rng(0x52455455524e5048ULL);
     for (auto &salt : waiting_return)
-      salt = std::uniform_int_distribution<uint64_t>()(return_phase_rng);
+      salt = return_phase_rng();
     for (int state = 0; state < 4; ++state)
       winner[state] = gen();
     for (int value = 0; value < 65536; ++value)

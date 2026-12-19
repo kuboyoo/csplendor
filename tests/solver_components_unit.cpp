@@ -88,7 +88,64 @@ void test_public_solver_value_contracts() {
   }
 }
 
-void test_purchase_visit_diagnostics() {
+void test_split_root_purchase_refill_edge_limit() {
+  // One purchase whose refill reveals one of `count` level-1 cards: the
+  // frontier is complete exactly when the edge limit admits every reveal.
+  for (int count : {1, 3, 20}) {
+    Game game(42);
+    game.board.decks[0].count = count;
+    auto &player = game.board.players[0];
+    player.bonuses = {10, 10, 10, 10, 10};
+    player.sync_packed();
+    game.board.invalidate_hash();
+    Action purchase;
+    purchase.type = PURCHASE;
+    purchase.card_id = game.board.visible[0][0];
+    require(game.is_legal(purchase), "refill fixture purchase is illegal");
+    for (size_t edge_limit : {size_t(1), size_t(1000)}) {
+      RevealVerifiedSolver solver(0, 3, 0, 0.0, {}, false, 100000, 500000,
+                                  purchase.pack(), false, 0, false, true);
+      const auto frontier = solver.split_root(game, edge_limit);
+      require(frontier.complete == (edge_limit >= static_cast<size_t>(count)),
+              "frontier limit contract changed");
+    }
+  }
+}
+
+// The caller's game is untouched and the solver's search position and reveal
+// sidecar come back to the root (scan oracle) after a search that stopped at
+// the node limit; the same solver then repeats a fresh solver's search.
+void require_interrupted_search_restores(const Game &game, int depth,
+                                         uint64_t max_nodes, bool exact) {
+  const std::string before = csplendor::snapshot::serialize(game);
+  const auto make = [&] {
+    return RevealVerifiedSolver(game.current_player(), depth, max_nodes, 0.0,
+                                {}, false, 100000, 500000, UINT64_MAX, false,
+                                0, false, exact);
+  };
+  RevealVerifiedSolver solver = make();
+  const auto first = solver.solve(game);
+  require(csplendor::snapshot::serialize(game) == before,
+          "interrupted search changed the caller's game");
+  require(solver.search_state_restored(),
+          "interrupted search left the search position or sidecar unrestored");
+  const auto again = solver.solve(game);
+  RevealVerifiedSolver fresh = make();
+  const auto expected = fresh.solve(game);
+  require(again.proven == expected.proven &&
+              again.unknown_reason == expected.unknown_reason &&
+              again.stats.nodes == expected.stats.nodes &&
+              again.stats.legal_moves == expected.stats.legal_moves &&
+              again.stats.memo_hits == expected.stats.memo_hits &&
+              again.line.size() == expected.line.size() &&
+              first.stats.nodes == expected.stats.nodes,
+          "reused solver differs from a fresh one after an interruption");
+}
+
+void test_reveal_solver_restores_after_node_limits() {
+  for (bool exact : {false, true})
+    for (uint64_t max_nodes : {1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377})
+      require_interrupted_search_restores(Game(42), 3, max_nodes, exact);
 }
 
 void test_common_search_values() {
@@ -967,8 +1024,8 @@ void test_reveal_solver_sidecar_restores_on_node_limit() {
   // 3-point card is two tokens short, so no one-move win, but a take puts it
   // within reach) keeps the root out of the reach cut and the defender nodes
   // out of the last-reply cut. The deliberately small limit exits from a
-  // nested branch; verify builds compare the restored root sidecar after the
-  // exception is caught.
+  // nested branch; the search position and the sidecar must then match the
+  // root again (search_state_restored compares the sidecar with a scan).
   Game game(0);
   Board &board = game.board.begin_editor_mutation();
   board.players[0].points = 12;
@@ -992,6 +1049,11 @@ void test_reveal_solver_sidecar_restores_on_node_limit() {
                   result.stats.oracle_reserve_actions >
               0,
           "reveal solver node-limit path did not exercise oracle branches");
+  require(solver.search_state_restored(),
+          "node limit left the reveal sidecar or search position unrestored");
+  for (uint64_t max_nodes : {5, 20, 60, 200})
+    for (bool exact : {false, true})
+      require_interrupted_search_restores(game, 2, max_nodes, exact);
 }
 
 void test_incremental_reveal_search_state_random_differential() {
@@ -1255,7 +1317,8 @@ int main() {
   try {
     test_public_solver_value_contracts();
     test_recursive_scratch_lifetime();
-    test_purchase_visit_diagnostics();
+    test_split_root_purchase_refill_edge_limit();
+    test_reveal_solver_restores_after_node_limits();
     test_common_search_values();
     test_reveal_score_order_and_locality();
     test_defender_reserve_order_depends_on_return_colour();

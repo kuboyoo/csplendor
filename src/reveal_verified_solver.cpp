@@ -13,6 +13,7 @@
 #include "solver_search_scratch.h"
 #include "solver_tt_types.h"
 #include "solver_win_threshold.h"
+#include "undo_record.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -71,6 +72,7 @@ public:
   RevealVerifiedSearchResult solve(const Game &input) {
     max_cache_states_ = 0;
     Game game = begin_search(input);
+    const Board root = game.board;
     const ForgetRestrictedRefutations forget_restricted_refutations{*this};
 
     RevealVerifiedSearchResult result;
@@ -94,6 +96,10 @@ public:
       result.unknown_reason = exc.what();
     }
     release_shared_tables();
+    search_state_restored_ =
+        csplendor::detail::UndoRecord::boards_equal(game.board, root) &&
+        (!reveal_state_.active() ||
+         reveal_state_.matches_reference(game.board, hidden_catalog_));
 
     stats_.elapsed_ms = limits_.elapsed_ms();
     result.memoized_states =
@@ -104,6 +110,8 @@ public:
     result.stats = stats_;
     return result;
   }
+
+  bool search_state_restored() const noexcept { return search_state_restored_; }
 
   RevealVerifiedSearchResult solve_reusing_exact_cache(
       const Game &input, int depth, uint64_t max_nodes,
@@ -455,10 +463,6 @@ private:
     reveal_state_.observe_after(before, game.board, hidden_catalog_);
     return true;
   }
-
-  // Count visits even on early visitor cutoff or exception. The generated
-  // list alone is NOT evidence that purchase-common work can be amortized.
-  // The entire scope vanishes when instrumentation is disabled.
 
   bool apply_action_tracked(Game &game, const Action &action) {
     return apply_tracked(game,
@@ -850,6 +854,7 @@ private:
   Game root_{0};
   HiddenOutcomeCatalog hidden_catalog_;
   RevealSearchState reveal_state_;
+  bool search_state_restored_ = true;
   RevealSearchState root_reveal_state_;
   std::vector<uint64_t> preferred_attacker_actions_;
   std::shared_ptr<const PositionOrderHints> order_hints_;
@@ -3586,6 +3591,10 @@ void RevealVerifiedSolver::set_line_transplant(bool enabled) {
 }
 
 void RevealVerifiedSolver::set_jobs(unsigned jobs) { impl_->set_jobs(jobs); }
+
+bool RevealVerifiedSolver::search_state_restored() const noexcept {
+  return impl_->search_state_restored();
+}
 
 void RevealVerifiedSolver::set_max_memo_states(size_t limit) {
   impl_->set_max_memo_states(limit);

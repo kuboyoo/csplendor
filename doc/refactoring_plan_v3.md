@@ -82,13 +82,24 @@
 - **最適化スイッチを消し、ON の側だけを残す**（ビット一致層は変わらない）。対象は CMake の 17 個のスイッチと、
   ON・OFF のビルドで同じコードにするための実行時のフラグ（`*_enabled`）。
 - **V3 の山札の混ぜ直しを OS によらない混ぜ方にする**（動きの変更）。`opponent_redeterminization` の混ぜ直しを
-  `std::shuffle` から `portable_shuffle`（`portable_rng.h`。決定化の `shuffled_clone` と同じもの）に替えた。
+  `std::shuffle` から `portable_shuffle`（`portable_rng.h` の `PortableRng` による混ぜ方。`shuffled_clone_portable` と同じ
+  もの。決定化の `shuffled_clone` は同じファイルの `LazyMt19937` と `portable_mt19937_shuffle` で、これも OS によらない）に替えた。
   混ぜ直しのたびに探索の乱数から 1 つ値を引き、それを種にする。golden は V3 探索の記録だけを取り直し、合法手・
   入力・詰み探索の記録は変わらない。上と同じ突き合わせで、WASM と Python 版の V3 探索が全 248 手で一致した。
 - **診断用のビルドも消す**。対象は `CSPLENDOR_PERF_INSTRUMENTATION`（`perf_counters`）と
   `CSPLENDOR_VERIFY_INCREMENTAL_HASH`・`VERIFY_REVEAL_SEARCH_STATE`・`VERIFY_SOLVER_ROLLBACK`・
   `VERIFY_REVEAL_SCORE_ORDER`。理由は、CI・テストのどれも有効にしておらず、正しさは golden・総当たり・native test の
   oracle 比較で見ているから。`CSPLENDOR_VERIFY_DELTA_UNDO` は `tests/test_domain_undo_record.py` が使うので残す。
+  第三者チェック（Astra・Neon、2026-12-19）の指摘で、消えた検査のうち次の 2 つを、診断用のビルドなしの native test に戻した。
+  - 中断後の復元: `RevealVerifiedSolver::search_state_restored()`（solve ごとに 1 回、探索局面を root と、
+    めくりの sidecar を走査の oracle と比べる）を足した。ノード上限と、決定的な途中キャンセル（テスト内の確保回数で
+    token を立てる。時計は使わない）で止めた後に、呼び出し元の局面が変わらないこと、復元されていること、
+    同じ solver で解き直すと新しい solver と同じ結果になることを確かめる。復元を壊すとテストが落ちることも確かめた。
+  - `split_root` の辺の上限で frontier が完全かどうか。
+- **Zobrist の塩を標準ライブラリによらなくする**（値は変わらない）。全範囲の `std::uniform_int_distribution<uint64_t>`
+  の結果は実装定義なので、`std::mt19937_64` の出力をそのまま使う。libstdc++ はもともと同じ値を返していた
+  （libstdc++ と Emscripten の libc++ で表全体のダイジェストが一致し、置き換えの前後でも一致した）。ハッシュは
+  Python に `Board.hash()` として見え、詰み探索の移植の表（上限に達したときの上書き）でノード数にも効きうる。
 
 使う側への影響:
 

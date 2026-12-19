@@ -25,6 +25,16 @@
   WASM と Python 版の V3 探索が全 248 手で一致する。同じ種の探索の結果は前と変わる。
   golden は `tests/data/engine_golden.json` に改名し、V3 探索の記録だけを取り直した（合法手・入力・詰み探索の記録は
   同じ）。V3 探索の記録も全 OS で比べる。命令数は V3 探索が 0.982〜0.984 倍。
+- 第三者チェック（Astra・Neon）の指摘で直したもの:
+  - 診断用のビルドと一緒に消えていた中断後の復元の検査を、通常の native test に戻した。
+    `RevealVerifiedSolver::search_state_restored()` を足し、ノード上限と決定的な途中キャンセルの後に、探索局面と
+    めくりの sidecar が root に戻ること、同じ solver の解き直しが新しい solver と同じになることを確かめる。
+    空になっていた `test_purchase_visit_diagnostics` は、計測によらない `split_root` の辺の上限の検査に置き換えた。
+  - benchmark の比較から、出力されなくなった計測カウンタの分類（`instrumentation_enabled`・`*_oracle_failures`・
+    measurement の一覧）とそのテストを消した。孤立したコメントと未使用の include も消した。
+  - Zobrist の塩を `std::uniform_int_distribution` ではなく `std::mt19937_64` の出力そのものにした。値は変わらない
+    （libstdc++ と同じ。libc++ でも一致を確かめた）。MSVC でも同じ値になる。
+  - 資料の誤り: 混ぜ直しの `portable_shuffle` と同じなのは `shuffled_clone_portable` で、決定化の `shuffled_clone` ではない。
 
 ## 未出荷：CI に性能の検査を足す（2026-12-18）
 

@@ -76,11 +76,9 @@ _DYNAMIC_RECORD_FIELDS = {
     "counters",
 }
 
-# Counter values have different contracts.  Configuration and correctness
-# values must be bit-for-bit identical for Phase-0/non-algorithmic A/B runs.
-# Instrumentation values may change, but the measurement schema (its key set)
-# must not silently gain or lose fields.
-_CONFIG_COUNTERS = frozenset({"instrumentation_enabled", "requested_node_limit"})
+# Configuration and correctness counter values must be bit-for-bit identical
+# for Phase-0/non-algorithmic A/B runs.
+_CONFIG_COUNTERS = frozenset({"requested_node_limit"})
 _CORRECTNESS_COUNTERS = frozenset(
     {
         "actions_per_call",
@@ -104,101 +102,10 @@ _CORRECTNESS_COUNTERS = frozenset(
         "tt_hits",
         "tt_probes",
         "tt_stores",
-        "hash_oracle_failures",
-        "solver_reveal_state_oracle_failures",
     }
 )
-_MEASUREMENT_COUNTERS = frozenset(
-    {
-        "solver_visible_purchase_refills",
-        "solver_visible_purchase_generated",
-        "solver_visible_purchase_visited",
-        "solver_visible_purchase_visited_0",
-        "solver_visible_purchase_visited_1",
-        "solver_visible_purchase_visited_2_to_4",
-        "solver_visible_purchase_visited_5_plus",
-        "solver_visible_purchase_apply_calls",
-        "solver_compact_rollback_captures",
-        "solver_full_rollback_captures",
-        "solver_compact_rollback_restores",
-        "solver_full_rollback_restores",
-        "solver_scratch_frame_count_max",
-        "solver_scratch_payload_bytes_max",
-        "solver_scratch_action_capacity_max",
-        "solver_scratch_reveal_capacity_max",
-        "solver_scratch_actions_0",
-        "solver_scratch_actions_1_to_16",
-        "solver_scratch_actions_17_plus",
-        "solver_scratch_reveals_0",
-        "solver_scratch_reveals_1_to_16",
-        "solver_scratch_reveals_17_plus",
-        "action_vector_reallocations",
-        "board_restores",
-        "board_snapshot_copies",
-        "clone_light_calls",
-        "determinization_clone_calls",
-        "exact_deck_card_salts_visited",
-        "exact_hash_cache_hits",
-        "exact_hash_cache_misses",
-        "exact_hash_calls",
-        "exact_hash_fields_visited",
-        "global_aligned_new_array_bytes",
-        "global_aligned_new_array_calls",
-        "global_aligned_new_bytes",
-        "global_aligned_new_calls",
-        "global_allocation_bytes",
-        "global_allocation_calls",
-        "global_new_array_bytes",
-        "global_new_array_calls",
-        "global_new_bytes",
-        "global_new_calls",
-        "observable_hash_calls",
-        "observable_hash_fields_visited",
-        "solver_board_rollbacks",
-        "solver_card_equivalence_lookups",
-        "solver_visible_refill_score_calls",
-        "solver_defender_reserve_score_calls",
-        "solver_visible_refill_sort_candidates",
-        "solver_defender_reserve_sort_candidates",
-        "solver_is_claimed_calls",
-        "solver_is_claimed_comparisons",
-        "solver_path_erases",
-        "solver_path_depth_0",
-        "solver_path_depth_1_to_2",
-        "solver_path_depth_3_to_4",
-        "solver_path_depth_5_to_8",
-        "solver_path_depth_9_plus",
-        "solver_path_depth_max",
-        "solver_path_depth_samples",
-        "solver_path_depth_sum",
-        "solver_path_finds",
-        "solver_path_inserts",
-        "solver_path_linear_comparisons",
-        "solver_reveal_candidates",
-        "solver_reveal_state_fallback_initializations",
-        "solver_reveal_state_fast_initializations",
-        "solver_reveal_state_fast_key_reads",
-        "solver_reveal_state_oracle_checks",
-        "solver_reveal_state_runtime_fallbacks",
-        "solver_reveal_state_transitions",
-        "solver_scanned_deck_cards",
-        "solver_scanned_purchased_ids",
-        "solver_set_deck_hash_calls",
-        "solver_state_key_calls",
-        "solver_state_key_fields_visited",
-        "solver_temporary_set_allocations",
-        "solver_temporary_vector_allocations",
-        "solver_tt_hits",
-        "solver_tt_key_comparisons",
-        "solver_tt_probe_length_0",
-        "solver_tt_probe_length_1",
-        "solver_tt_probe_length_2",
-        "solver_tt_probe_length_3_to_4",
-        "solver_tt_probe_length_5_plus",
-        "solver_tt_probes",
-        "solver_tt_stores",
-    }
-)
+
+
 class BenchmarkContractError(ValueError):
     """Raised when two runs are unsafe to compare."""
 
@@ -208,7 +115,6 @@ def counter_contract_manifest() -> dict[str, Any]:
         "schema": "csplendor.counter_contract.v1",
         "configuration_exact": sorted(_CONFIG_COUNTERS),
         "correctness_exact": sorted(_CORRECTNESS_COUNTERS),
-        "measurement_keyset_exact": sorted(_MEASUREMENT_COUNTERS),
     }
 
 
@@ -883,8 +789,6 @@ def counter_classification(name: str) -> str:
         return "configuration"
     if name in _CORRECTNESS_COUNTERS:
         return "correctness"
-    if name in _MEASUREMENT_COUNTERS:
-        return "measurement"
     raise BenchmarkContractError(f"unclassified native counter: {name!r}")
 
 
@@ -982,10 +886,7 @@ def _validate_counter_pair(
         )
     for name in sorted(left):
         classification = counter_classification(name)
-        if (
-            classification in {"configuration", "correctness"}
-            and left[name] != right[name]
-        ):
+        if left[name] != right[name]:
             raise BenchmarkContractError(
                 "native metadata mismatch: "
                 f"{classification} counter {name!r} changed "

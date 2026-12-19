@@ -1,11 +1,14 @@
 #include "solver_normal_rollback.h"
+#include "game_snapshot.h"
 #include "reveal_verified_solver.h"
 #include "visible_only_solver.h"
 #include <atomic>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <new>
 #include <stdexcept>
+#include <string>
 
 #if defined(__has_feature)
 #if __has_feature(thread_sanitizer)
@@ -21,14 +24,23 @@
 
 namespace {
 std::atomic<size_t> allocations{0};
-#ifdef CSPLENDOR_TEST_TSAN_ALLOCATIONS
-void count_allocation(const volatile void *, size_t) {
-  allocations.fetch_add(1, std::memory_order_relaxed);
+// Deterministic mid-search cancellation without a timer or a production hook:
+// the n-th allocation after arming cancels the token (single-threaded search).
+std::atomic<csplendor::solver_internal::RevealSearchCancellationToken *> cancel_target{nullptr};
+std::atomic<size_t> cancel_at{0};
+void note_allocation() {
+  const size_t count = allocations.fetch_add(1, std::memory_order_relaxed) + 1;
+  if (count == cancel_at.load(std::memory_order_relaxed))
+    if (auto *token = cancel_target.load(std::memory_order_relaxed))
+      token->request_cancel();
 }
+#ifdef CSPLENDOR_TEST_TSAN_ALLOCATIONS
+void count_allocation(const volatile void *, size_t) { note_allocation(); }
 void observe_free(const volatile void *) {}
 #endif
 using csplendor::solver_internal::NormalBranchRollback;
 using csplendor::detail::UndoRecord;
+using csplendor::solver_internal::SearchLimit;
 void require(bool condition, const char *message) {
   if (!condition) throw std::runtime_error(message);
 }
@@ -197,11 +209,50 @@ void visitor_exit_cases() {
       }
 }
 
+// A search cancelled part-way leaves the caller's game untouched and the
+// solver's search position and reveal sidecar at the root; after reset the
+// same solver repeats a fresh solver's search.
+void cancellation_during_search() {
+  using csplendor::solver_internal::RevealSearchCancellationToken;
+  size_t mid_search = 0;
+  for (size_t after : {size_t(32), size_t(64), size_t(128), size_t(256), size_t(512), size_t(1024)})
+    for (bool exact : {false, true}) {
+      auto token = std::make_shared<RevealSearchCancellationToken>();
+      const Game game(42);
+      const std::string before = csplendor::snapshot::serialize(game);
+      RevealVerifiedSolver solver(0, 5, 20000, 0.0, {}, false, 100000, 500000,
+                                  UINT64_MAX, false, 0, false, exact, token);
+      cancel_at.store(allocations.load() + after);
+      cancel_target.store(token.get());
+      const auto cancelled = solver.solve(game);
+      cancel_target.store(nullptr);
+      if (cancelled.unknown_reason == "search cancelled" &&
+          cancelled.stats.nodes >= SearchLimit::EXPENSIVE_CHECK_INTERVAL)
+        ++mid_search;
+      require(csplendor::snapshot::serialize(game) == before,
+              "cancelled search changed the caller's game");
+      require(solver.search_state_restored(),
+              "cancelled search left the search position or sidecar unrestored");
+      token->reset();
+      const auto resumed = solver.solve(game);
+      RevealVerifiedSolver fresh(0, 5, 20000, 0.0, {}, false, 100000, 500000,
+                                 UINT64_MAX, false, 0, false, exact);
+      const auto expected = fresh.solve(game);
+      require(resumed.proven == expected.proven &&
+                  resumed.unknown_reason == expected.unknown_reason &&
+                  resumed.stats.nodes == expected.stats.nodes &&
+                  resumed.stats.legal_moves == expected.stats.legal_moves &&
+                  resumed.stats.memo_hits == expected.stats.memo_hits,
+              "solver could not resume after mid-search cancellation");
+    }
+  require(mid_search >= 6, "cancellation did not land inside the search");
+}
+
 } // namespace
 
 #ifndef CSPLENDOR_TEST_TSAN_ALLOCATIONS
 void *operator new(std::size_t size) {
-  allocations.fetch_add(1, std::memory_order_relaxed);
+  note_allocation();
   if (void *p = std::malloc(size ? size : 1)) return p;
   throw std::bad_alloc();
 }
@@ -232,6 +283,7 @@ int main() {
     special_cases(types);
     nested_and_failure();
     visitor_exit_cases();
+    cancellation_during_search();
     require(types == ((1U << 7) - 1), "ordinary action type coverage incomplete");
     std::cout << "transitions=" << visited << " types=" << types
               << " guard_bytes=" << sizeof(NormalBranchRollback)

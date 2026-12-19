@@ -41,13 +41,10 @@ def _sample(side, pair_index, rate, native_rss, runner_rss):
                     "trace_digest": "canonical-trace",
                 },
                 "counters": {
-                    "instrumentation_enabled": False,
+                    "requested_node_limit": 0,
                     "nodes": "root-visits",
                     "memo_hits": "root-q",
                     "tt_hits": 100,
-                    # Measurement counters may vary and are deliberately omitted
-                    # from committed canonical correctness evidence.
-                    "global_allocation_calls": pair_index + (side == "B"),
                 },
             }
         ],
@@ -192,14 +189,13 @@ def test_compacts_every_pair_and_fixed_slot_chain_atomically(tmp_path):
     }
     assert case["canonical_counters"] == {
         "contract_schema": "csplendor.counter_contract.v1",
-        "configuration": {"instrumentation_enabled": False},
+        "configuration": {"requested_node_limit": 0},
         "correctness": {
             "memo_hits": "root-q",
             "nodes": "root-visits",
             "tt_hits": 100,
         },
     }
-    assert "global_allocation_calls" not in json.dumps(case["canonical_counters"])
     assert "raw" not in case["absolute_summary"]["A_rate_per_second"]
     assert "raw" not in case["B_over_A_summary"]
     assert "pair_raw" not in case["B_over_A_summary"]

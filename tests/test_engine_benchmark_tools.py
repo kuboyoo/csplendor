@@ -281,55 +281,38 @@ def test_manifest_and_native_metadata_mismatches_are_rejected():
         runner.validate_record_pair(_record(), _record(digest="different"))
     with pytest.raises(runner.BenchmarkContractError, match="metadata mismatch"):
         runner.validate_record_pair(_record(), _record(future_metadata="changed"))
-    instrumented = _record(counters={"instrumentation_enabled": True})
-    portable = _record(counters={"instrumentation_enabled": False})
+    limited = _record(counters={"requested_node_limit": 100})
+    unlimited = _record(counters={"requested_node_limit": 0})
     with pytest.raises(runner.BenchmarkContractError, match="metadata mismatch"):
-        runner.validate_record_pair(instrumented, portable)
+        runner.validate_record_pair(limited, unlimited)
 
 
-@pytest.mark.parametrize("counter", [
-    "solver_visible_purchase_refills", "solver_visible_purchase_generated",
-    "solver_visible_purchase_visited", "solver_visible_purchase_visited_0",
-    "solver_visible_purchase_visited_1", "solver_visible_purchase_visited_2_to_4",
-    "solver_visible_purchase_visited_5_plus", "solver_visible_purchase_apply_calls",
-])
-def test_purchase_visit_counters_are_diagnostics_not_logical_work(counter):
-    baseline = _record(counters={"instrumentation_enabled": True, counter: 30})
-    candidate = _record(counters={"instrumentation_enabled": True, counter: 1})
-    runner.validate_record_pair(baseline, candidate)
-    comparison = runner._comparison_from_paired_samples(
-        [{"A": {"records": [baseline]}, "B": {"records": [candidate]}}],
-        bootstrap_iterations=20,
-    )
-    assert comparison[0]["counters"][counter]["classification"] == "measurement"
-
-
-def test_counter_contract_separates_correctness_and_measurement():
+def test_counter_contract_requires_exact_correctness():
     correctness_a = _record(
-        counters={"instrumentation_enabled": False, "legal_moves": 20}
+        counters={"legal_moves": 20}
     )
     correctness_b = _record(
-        counters={"instrumentation_enabled": False, "legal_moves": 21}
+        counters={"legal_moves": 21}
     )
     with pytest.raises(runner.BenchmarkContractError, match="correctness counter"):
         runner.validate_record_pair(correctness_a, correctness_b)
 
     digest_a = _record(
-        counters={"instrumentation_enabled": False, "nodes": "aaaa"}
+        counters={"nodes": "aaaa"}
     )
     digest_b = _record(
-        counters={"instrumentation_enabled": False, "nodes": "bbbb"}
+        counters={"nodes": "bbbb"}
     )
     with pytest.raises(runner.BenchmarkContractError, match="nodes"):
         runner.validate_record_pair(digest_a, digest_b)
 
-    missing = _record(counters={"instrumentation_enabled": False})
+    missing = _record(counters={})
     with pytest.raises(runner.BenchmarkContractError, match="counter key set"):
         runner.validate_record_pair(correctness_a, missing)
 
     purchase_a = _record(
         workload="purchase_apply",
-        counters={"instrumentation_enabled": False, "purchase_transitions": 256},
+        counters={"purchase_transitions": 256},
     )
     purchase_b = deepcopy(purchase_a)
     runner.validate_record_pair(purchase_a, purchase_b)
@@ -337,20 +320,9 @@ def test_counter_contract_separates_correctness_and_measurement():
     with pytest.raises(runner.BenchmarkContractError, match="correctness counter"):
         runner.validate_record_pair(purchase_a, purchase_b)
 
-    measured_a = _record(
-        counters={"instrumentation_enabled": True, "exact_hash_calls": 100}
-    )
-    measured_b = _record(
-        counters={"instrumentation_enabled": True, "exact_hash_calls": 90}
-    )
-    runner.validate_record_pair(measured_a, measured_b)
-    comparison = runner._comparison_from_paired_samples(
-        [{"A": {"records": [measured_a]}, "B": {"records": [measured_b]}}],
-        bootstrap_iterations=20,
-    )
-    assert (
-        comparison[0]["counters"]["exact_hash_calls"]["classification"] == "measurement"
-    )
+    with pytest.raises(runner.BenchmarkContractError, match="unclassified"):
+        runner.validate_record_pair(_record(counters={"exact_hash_calls": 1}),
+                                    _record(counters={"exact_hash_calls": 1}))
 
 
 def test_solver_order_digests_are_exact_ab_semantics():

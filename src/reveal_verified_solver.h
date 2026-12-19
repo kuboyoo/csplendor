@@ -85,6 +85,10 @@ public:
                        int attacker_restrict_top_k = 0);
 
   RevealVerifiedSearchResult solve(const Game &input);
+  // After the last solve(): the search position and the reveal sidecar came
+  // back to the root, also when the search stopped at a limit or a
+  // cancellation (an oracle for tests; checked once per solve()).
+  bool search_state_restored() const noexcept;
   // Probabilistic mate within `depth` attacker moves (see NearMateResult).
   // `root_exact` evaluates every root action with the full [0, 1] window so
   // the per-action values are comparable; otherwise later actions are only
