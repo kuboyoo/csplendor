@@ -110,9 +110,22 @@
   （libstdc++ と Emscripten の libc++ で表全体のダイジェストが一致し、置き換えの前後でも一致した）。ハッシュは
   Python に `Board.hash()` として見え、詰み探索の移植の表（上限に達したときの上書き）でノード数にも効きうる。
 
+段 3 の範囲（2026-12-19 実施。返り値は変わらない）:
+
+- **先に返り値を固定する**: `tests/test_mate_depth_golden.py`（§2）を ae88d07 の Python の掃引で採ってから動かした。
+- **深さのループと永続の不詰みの証明を C++ に寄せる**: もとは C++ の `exact_mate_search`（WASM と `root_mate_probe` 用）が
+  Python の `search_reveal_verified_mate_depths` の写しで、同じループが 2 つあった。`exact_mate_search` を
+  Python 版の全機能（`required_root_action`・優先手・証明 DAG・順序表・制限つきの探り・`line_transplant`・キャンセル・
+  各深さの記録）に広げ、Python 版の anytime の掃引も `anytime_mate_search` として同じヘッダーに置いた。
+  証明（`permanent_no_mate_certificate`）も C++ の 1 つにし、`MateSearchSession` もそれを使う。
+- **`mate_depth.py` を薄くする**（523 行 → 159 行）: 引数の検査（文言と順は前と同じ）、C++ の呼び出し、
+  返り値への `format` と USI の文字列の追加だけ。返り値の辞書は C++ の binding が作る。
+- `ExactMateSearchConfig` / `ExactMateSearchResult` の既存のメンバーは名前も意味も変えない（splendorgui の
+  `bindings_lab.cpp` が読む）。足したメンバーの既定は前の動きと同じ。
+
 使う側への影響:
 
-- 段 0〜2 では、dlsplendor・splendorgui のコードは変わらない。
+- 段 0〜2 では、dlsplendor・splendorgui のコードは変わらない。段 3 も変わらない（返り値が同じ）。
 - 段 2 の後、サイトの WASM は初めて ON の側のコードで動く。結果は上の突き合わせで同じと確かめた。速さは変わりうる。
 - 学習は `.so` を live import するので、差し替えは反復の境目で行う。
 

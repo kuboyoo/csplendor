@@ -57,7 +57,11 @@
       "v3_semantic_group_id",
       "v5_semantic_group_id"
     ],
-    "internal_native": []
+    "internal_native": [
+      "mate_anytime_search_cpp",
+      "mate_depth_search_cpp",
+      "permanent_no_mate_certificate"
+    ]
   },
   "cpp_headers": {
     "public": [

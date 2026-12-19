@@ -458,25 +458,44 @@ if result.proven:
 dlsplendor の `RootMateSearch.probe` と、状態・深さ・手・停止理由・ノード数が一致します。
 時間で打ち切る条件では、5 の時間を共有の締め切りの残りにしている分だけ結果が異なり得ます。
 
-### 厳密な詰みの深さ探索（`exact_mate_search`、2026-10-11 追加）
+### 深さ掃引（`exact_mate_search`・`anytime_mate_search`、2026-10-11 追加、2026-12-19 に C++ へ寄せる）
 
-`search_reveal_verified_mate_depths(jobs=1)` の深さ探索を、C++ の `exact_mate_search`
-（`src/exact_mate_search.h`）としても公開しています。WASM から呼ぶためのもので、シングルスレッドで
-Python に依存しません。`root_mate_probe` の終盤の厳密探索もこの関数です。
+深さ掃引は C++ の `src/exact_mate_search.h` にあります。Python の `search_reveal_verified_mate_depths` と
+`search_reveal_verified_mate_anytime`（`csplendor/mate_depth.py`）は、引数の検査と、返り値への `format` と USI の
+文字列（`winning_root_action_usi`・`required_root_action_usi`）の追加だけを行う薄い包みです。WASM と
+`root_mate_probe` の終盤の厳密探索は `exact_mate_search` を直接呼びます。2026-12-19 までは Python が深さの
+ループと永続の不詰みの証明を持ち、C++ の `exact_mate_search` はその写しでした（第3次計画の段 3 で 1 つにした。
+返り値は `tests/test_mate_depth_golden.py` でキーの順まで前と同じ）。
 
-- 深さ `min_depth`〜`max_depth` を浅い順に、攻め方の全手と具体的なめくれで調べる。ノード数と時間は
-  全深さの累計で、各深さは残りを使う。
-- 詰みなら停止し、その深さの主手順 `line`（`action_code`、`reveal_card`、`action_count`）を返す。
-  反証できた深さは `verified_no_mate_through_depth` を進めて次の深さへ。予算切れ・未決着なら停止する。
-- 最初に、攻め方が二度と勝てないことの安価な証明（終局済みで攻め方の負け、または得点上限が15未満）を
-  確かめ、あれば `status = "permanent_no_mate"`（`stop_reason` は証明の種類）で終える。
-- 結果の `status` は `mate` / `no_mate_within_max_depth` / `unknown` / `permanent_no_mate`、
-  `stop_reason` は `mate_proven` / `max_depth_reached` / `cumulative node limit exceeded` /
-  `cumulative time limit exceeded` / ソルバーの未決着理由 / 証明の種類で、Python 版と同じ文字列。
-  `mate_depth`・`verified_no_mate_through_depth`（無ければ -1）、`winning_root_action`（pack 値）と
-  `winning_root_action_id`（V5。無ければ -1）、`nodes`、`elapsed_ms` も返す。
+- **永続の不詰みの証明**（`permanent_no_mate_certificate`）: 最初に、攻め方が二度と勝てないことの安価な証明を
+  確かめ、あれば深さを探さずに `status = "permanent_no_mate"`（`stop_reason` は証明の種類）で終える。種類は、
+  終局済みで攻め方が勝っていない（`terminal_non_attacker_result`、`winner`）と、攻め方が残る全カード・貴族を
+  独占しても 15 点に届かない（`attacker_score_ceiling_below_win_threshold`。場・山札・自分の予約札の点と貴族の点。
+  相手の予約札は場に戻らないので数えない）。`MateSearchSession.search` も同じ関数を使う。
+- **`exact_mate_search`**（`search_reveal_verified_mate_depths`）: 深さ `min_depth`〜`max_depth` を浅い順に、
+  攻め方の全手と具体的なめくれで調べる。ノード数と時間は全深さの累計で、各深さは残りを使う。詰みなら停止し、
+  その深さの主手順を返す。反証できた深さだけが `verified_no_mate_through_depth` を進めて次の深さへ進む
+  （N 手の不詰みは N+1 手について何も言わないので、反証を重ねても永続の不詰みにはしない）。予算切れ・未決着なら
+  停止する。順序表の `attacker_restrict_top_k > 0` か `no_take_probe` の「制限つきの探り」は何も反証しない:
+  失敗した深さは `inconclusive` で、予算切れ（未決着理由に `limit` を含む）かキャンセルでなければ次の深さへ進む
+  （`exact = False`、`stop_reason = "restricted_probe_exhausted"`）。制限つきの探りは証明 DAG を作れない。
+- **`anytime_mate_search`**（`search_reveal_verified_mate_anytime`）: 正の証明だけを探す。各深さは残りの予算を
+  残りの深さ数で割った分（ノードは最低 1）を、blank 意味論と攻め方の手の順序付き探索で使う。証明できなかった
+  深さは `inconclusive` で次の深さへ進み、不詰みも最短も主張しない。キャンセルされていれば次の深さを始めない。
+- 結果の `status` は `exact_mate_search` が `mate` / `no_mate_within_max_depth` / `unknown` / `permanent_no_mate`、
+  `anytime_mate_search` が `mate` / `no_mate_found` / `permanent_no_mate`。`stop_reason` は `mate_proven` /
+  `max_depth_reached`（anytime は `max_depth_reached_without_proof`）/ `cumulative node limit exceeded` /
+  `cumulative time limit exceeded` / `search cancelled` / `restricted_probe_exhausted` / ソルバーの未決着理由 /
+  証明の種類。C++ の結果は `mate_depth`・`last_completed_depth`・`verified_no_mate_through_depth`（無ければ -1）、
+  `exact`、`jobs`（解決後のスレッド数）、`certificate`、各深さの `attempts`（`depth`・`status` と探索の結果）、
+  主手順 `line`、`winning_root_action`（pack 値）と `winning_root_action_id`（V5。攻め方の手番のときだけ。
+  無ければ -1）、`nodes`、`elapsed_ms`。Python の返り値の `stats` は各深さの統計の和（`elapsed_ms` は呼び出し全体）。
 - 設定 `ExactMateSearchConfig` は `attacker`、`min_depth`、`max_depth`、`max_nodes`、`time_limit_seconds`、
-  `max_memo_states`、`memory_budget_bytes`（「探索のメモリ予算」）を持つ。証明DAG・`required_root_action`・順序表・並列化は扱わない（Python 版を使う）。
+  `max_memo_states`、`memory_budget_bytes`（「探索のメモリ予算」。表の上限は呼び出しの開始時に 1 回だけ決め、全深さで
+  同じ）、`jobs`（「並列の詰み探索」）、`required_root_action`（攻め方の手番で合法な手だけ）、
+  `preferred_attacker_actions`、証明 DAG（`include_proof_dag` と上限。`exact_mate_search` だけ）、順序表
+  （`order_hints`・`attacker_restrict_top_k`）、`no_take_probe`、`line_transplant`、`cancellation_token` を持つ。
+  Python の `ExactMateSearchConfig` に出しているのは最初の 8 つで、残りは Python の 2 関数の引数で渡す。
 
 ### 外部評価による手の順序表と探り（2026-10-02 追加）
 

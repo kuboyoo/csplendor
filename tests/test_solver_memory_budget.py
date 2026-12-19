@@ -7,7 +7,6 @@ import sys
 import pytest
 
 import csplendor as cs
-from csplendor import mate_depth
 from scripts.mate_solver import load_game_from_usi_text
 from tests.test_reveal_verified_solver import BENCH_POSITION
 
@@ -42,49 +41,20 @@ def test_free_memory_is_detected_on_linux():
     assert 64 * MiB // BYTES_PER_STATE <= detected <= 2 * GiB // BYTES_PER_STATE
 
 
-def test_depth_sweep_resolves_the_cap_once_per_call(monkeypatch):
-    calls = []
-
-    def fake_resolve(max_memo_states=0, memory_budget_bytes=0):
-        calls.append(max_memo_states)
-        return max_memo_states or 50
-
-    monkeypatch.setattr(mate_depth, "resolve_max_memo_states", fake_resolve)
+@pytest.mark.parametrize("jobs", [1, 2])
+def test_depth_sweep_passes_one_cap_to_every_depth(jobs):
+    # The cap is resolved once per call in C++ (src/exact_mate_search.h) and
+    # shared by every depth and thread: one table, never split by jobs.
     game = load_game_from_usi_text(BENCH_POSITION)
-    options = dict(attacker=0, min_depth=1, max_depth=3, time_limit_seconds=60.0)
-    result = cs.search_reveal_verified_mate_depths(game, jobs=2, **options)
-    assert calls == [0]  # one shared table: never split by jobs
+    options = dict(attacker=0, min_depth=1, max_depth=3, time_limit_seconds=60.0, jobs=jobs)
+    capped = cs.search_reveal_verified_mate_depths(game, max_memo_states=50, **options)
     # The parallel depth 3 flushes its shared table at the cap too (only the
     # root's and level 1's decided entries are kept beyond it).
-    assert result["attempts"][-1]["jobs"] == 2
-    assert result["attempts"][-1]["stats"]["memo_flushes"] > 0
-
-    calls.clear()
-    serial = cs.search_reveal_verified_mate_depths(game, **options)
-    assert serial["stats"]["memo_flushes"] > 0  # the serial search flushes at the cap
-    calls.clear()
+    assert capped["attempts"][-1]["jobs"] == jobs
+    assert capped["attempts"][-1]["stats"]["memo_flushes"] > 0
     explicit = cs.search_reveal_verified_mate_depths(game, max_memo_states=5_000_000, **options)
-    assert calls == [5_000_000]
-    assert explicit["stats"]["memo_flushes"] == 0
-    for searched in (result, serial, explicit):
+    detected = cs.search_reveal_verified_mate_depths(game, **options)
+    assert explicit["stats"]["memo_flushes"] == detected["stats"]["memo_flushes"] == 0
+    for searched in (capped, explicit, detected):
         assert searched["status"] == "no_mate_within_max_depth"
         assert searched["verified_no_mate_through_depth"] == 3
-
-
-@pytest.mark.parametrize("jobs", [1, 2])
-def test_depth_sweep_passes_the_resolved_cap_to_every_depth(monkeypatch, jobs):
-    native = mate_depth.solve_reveal_verified_mate_cpp
-    searches = []
-
-    def spy(game, **kwargs):
-        searches.append(kwargs["max_memo_states"])
-        return native(game, **kwargs)
-
-    monkeypatch.setattr(mate_depth, "resolve_max_memo_states", lambda *_: 5_000_000)
-    monkeypatch.setattr(mate_depth, "solve_reveal_verified_mate_cpp", spy)
-    game = load_game_from_usi_text(BENCH_POSITION)
-    result = cs.search_reveal_verified_mate_depths(
-        game, attacker=0, min_depth=1, max_depth=3, time_limit_seconds=60.0,
-        jobs=jobs)
-    assert result["verified_no_mate_through_depth"] == 3
-    assert searches == [5_000_000] * 3

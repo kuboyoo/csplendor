@@ -264,6 +264,130 @@ py::dict proof_dag_to_py_compact(const RevealVerifiedProofDag &dag) {
   return compact;
 }
 
+py::object none_if_empty(const std::string &text) {
+  return text.empty() ? py::none() : py::cast(text);
+}
+
+py::object none_if_negative(int value) { return value < 0 ? py::none() : py::cast(value); }
+
+// The statistics of one search (doc/mate_usage.md), as every binding
+// returns them.
+py::dict search_stats_to_py(const RevealVerifiedSearchStats &stats) {
+  py::dict out;
+  out["nodes"] = stats.nodes;
+  out["hint_lookups"] = stats.hint_lookups;
+  out["hint_hits"] = stats.hint_hits;
+  out["hint_restricted_nodes"] = stats.hint_restricted_nodes;
+  out["line_order_hits"] = stats.line_order_hits;
+  out["probe_dropped_actions"] = stats.probe_dropped_actions;
+  out["memo_flushes"] = stats.memo_flushes;
+  out["blank_cut_attempts"] = stats.blank_cut_attempts;
+  out["blank_cut_proofs"] = stats.blank_cut_proofs;
+  out["last_reply_cut_attempts"] = stats.last_reply_cut_attempts;
+  out["last_reply_cut_proofs"] = stats.last_reply_cut_proofs;
+  out["reach_cut_refutations"] = stats.reach_cut_refutations;
+  out["memo_hits"] = stats.memo_hits;
+  out["terminal_nodes"] = stats.terminal_nodes;
+  out["legal_moves"] = stats.legal_moves;
+  out["reveal_branches"] = stats.reveal_branches;
+  out["final_round_reveal_collapses"] = stats.final_round_reveal_collapses;
+  out["final_round_score_prunes"] = stats.final_round_score_prunes;
+  out["final_round_direct_resolutions"] = stats.final_round_direct_resolutions;
+  out["oracle_purchase_actions"] = stats.oracle_purchase_actions;
+  out["oracle_reserve_actions"] = stats.oracle_reserve_actions;
+  out["deck_reserve_candidates"] = stats.deck_reserve_candidates;
+  out["deck_reserve_branches"] = stats.deck_reserve_branches;
+  out["elapsed_ms"] = stats.elapsed_ms;
+  return out;
+}
+
+py::list line_to_py(const std::vector<RevealVerifiedLineEntry> &line) {
+  py::list out;
+  for (const RevealVerifiedLineEntry &entry : line) {
+    py::dict item;
+    item["action_code"] = entry.action_code;
+    item["reveal_card"] = entry.reveal_card < 0 ? py::none() : py::cast(entry.reveal_card);
+    item["action_count"] = entry.action_count;
+    out.append(item);
+  }
+  return out;
+}
+
+py::object certificate_to_py(const csplendor::PermanentNoMateCertificate &certificate) {
+  if (certificate.kind.empty())
+    return py::none();
+  py::dict out;
+  out["kind"] = certificate.kind;
+  if (certificate.kind == "terminal_non_attacker_result") {
+    out["winner"] = certificate.winner;
+    return out;
+  }
+  out["current_score"] = certificate.current_score;
+  out["maximum_additional_card_points"] = certificate.maximum_additional_card_points;
+  out["maximum_additional_noble_points"] = certificate.maximum_additional_noble_points;
+  out["score_ceiling"] = certificate.score_ceiling;
+  out["win_threshold"] = csplendor::solver_internal::WIN_POINTS;
+  return out;
+}
+
+// "mate", "unknown" or "no_mate" of one search.
+const char *native_status(const RevealVerifiedSearchResult &search) {
+  return search.proven ? "mate" : !search.unknown_reason.empty() ? "unknown" : "no_mate";
+}
+
+// The statistics of a sweep: the attempts' counters summed, elapsed_ms of
+// the whole call; only nodes without an attempt.
+py::dict sweep_stats_to_py(const csplendor::ExactMateSearchResult &result) {
+  if (result.attempts.empty()) {
+    py::dict out;
+    out["nodes"] = 0;
+    out["elapsed_ms"] = result.elapsed_ms;
+    return out;
+  }
+  RevealVerifiedSearchStats total;
+  for (const csplendor::ExactMateAttempt &attempt : result.attempts)
+    add_search_stats(total, attempt.search.stats);
+  total.elapsed_ms = result.elapsed_ms;
+  return search_stats_to_py(total);
+}
+
+csplendor::ExactMateSearchConfig sweep_config(
+    int attacker, int min_depth, int max_depth, uint64_t max_nodes, double time_limit_seconds,
+    std::optional<uint64_t> required_root_action, std::vector<uint64_t> preferred_attacker_actions,
+    unsigned jobs,
+    std::shared_ptr<csplendor::solver_internal::RevealSearchCancellationToken> cancellation_token,
+    const std::optional<MateOrderHintsHandle> &order_hints, bool line_transplant,
+    bool no_take_probe, size_t max_memo_states) {
+  csplendor::ExactMateSearchConfig config;
+  config.attacker = attacker;
+  config.min_depth = min_depth;
+  config.max_depth = max_depth;
+  config.max_nodes = max_nodes;
+  config.time_limit_seconds = time_limit_seconds;
+  config.required_root_action = required_root_action.value_or(UINT64_MAX);
+  config.preferred_attacker_actions = std::move(preferred_attacker_actions);
+  config.jobs = jobs;
+  config.cancellation_token = std::move(cancellation_token);
+  if (order_hints) {
+    config.order_hints = order_hints->table;
+    config.attacker_restrict_top_k = order_hints->attacker_restrict_top_k;
+  }
+  config.line_transplant = line_transplant;
+  config.no_take_probe = no_take_probe;
+  config.max_memo_states = max_memo_states;
+  return config;
+}
+
+csplendor::ExactMateSearchResult run_sweep(
+    const Game &game, const csplendor::ExactMateSearchConfig &config,
+    csplendor::ExactMateSearchResult (*sweep)(const Game &, const csplendor::ExactMateSearchConfig &)) {
+  // Detach the solver input before releasing the GIL (see
+  // solve_reveal_verified_mate_cpp).
+  Game input_snapshot = game.clone_light();
+  py::gil_scoped_release release;
+  return sweep(input_snapshot, config);
+}
+
 } // namespace
 
 namespace csplendor::python {
@@ -404,6 +528,164 @@ void bind_solvers(py::module_ &m) {
         return csplendor::exact_mate_search(input_snapshot, config);
       },
       py::arg("game"), py::arg("config"));
+
+  // csplendor.mate_depth (doc/mate_usage.md「深さ掃引」): the return dicts
+  // of search_reveal_verified_mate_depths / _anytime without "format" and
+  // with the USI strings left None; the Python wrapper adds both.
+  m.def(
+      "permanent_no_mate_certificate",
+      [](const Game &game, int attacker) {
+        if (attacker < 0 || attacker >= Board::NUM_PLAYERS)
+          throw std::invalid_argument("attacker must be 0 or 1");
+        return certificate_to_py(csplendor::permanent_no_mate_certificate(game, attacker));
+      },
+      py::arg("game"), py::arg("attacker"));
+  m.def(
+      "mate_depth_search_cpp",
+      [](const Game &game, int attacker, int min_depth, int max_depth, uint64_t max_nodes,
+         double time_limit_seconds, std::optional<uint64_t> required_root_action,
+         std::vector<uint64_t> preferred_attacker_actions, unsigned jobs,
+         std::shared_ptr<csplendor::solver_internal::RevealSearchCancellationToken> cancellation_token,
+         bool include_proof_dag, size_t proof_dag_node_limit, size_t proof_dag_edge_limit,
+         const std::string &proof_dag_format, const std::optional<MateOrderHintsHandle> &order_hints,
+         bool line_transplant, bool no_take_probe, size_t max_memo_states) {
+        if (proof_dag_format != "v1" && proof_dag_format != "compact")
+          throw std::invalid_argument("proof_dag_format must be 'v1' or 'compact'");
+        csplendor::ExactMateSearchConfig config = sweep_config(
+            attacker, min_depth, max_depth, max_nodes, time_limit_seconds, required_root_action,
+            std::move(preferred_attacker_actions), jobs, std::move(cancellation_token), order_hints,
+            line_transplant, no_take_probe, max_memo_states);
+        config.include_proof_dag = include_proof_dag;
+        config.proof_dag_node_limit = proof_dag_node_limit;
+        config.proof_dag_edge_limit = proof_dag_edge_limit;
+        const csplendor::ExactMateSearchResult result =
+            run_sweep(game, config, &csplendor::exact_mate_search);
+        const bool permanent = !result.certificate.kind.empty();
+
+        py::list attempts;
+        for (const csplendor::ExactMateAttempt &attempt : result.attempts) {
+          const RevealVerifiedSearchResult &search = attempt.search;
+          py::dict item;
+          item["depth"] = attempt.depth;
+          item["status"] = attempt.status;
+          item["proven"] = search.proven;
+          item["reason"] = search.reason;
+          item["unknown_reason"] = none_if_empty(search.unknown_reason);
+          item["memoized_states"] = search.memoized_states;
+          item["stats"] = search_stats_to_py(search.stats);
+          item["line"] = line_to_py(search.line);
+          if (search.proven && include_proof_dag)
+            item["proof_dag"] = proof_dag_format == "compact"
+                                    ? proof_dag_to_py_compact(search.proof_dag)
+                                    : proof_dag_to_py_v1(search.proof_dag);
+          item["jobs"] = search.jobs;
+          attempts.append(item);
+        }
+
+        py::dict out;
+        out["status"] = result.status;
+        out["stop_reason"] = result.stop_reason;
+        out["attacker"] = attacker;
+        out["min_depth"] = min_depth;
+        out["max_depth"] = max_depth;
+        out["mate_depth"] = none_if_negative(result.mate_depth);
+        out["winning_root_action"] =
+            result.has_winning_root_action ? py::cast(result.winning_root_action) : py::none();
+        out["winning_root_action_usi"] = py::none();
+        out["last_completed_depth"] = none_if_negative(result.last_completed_depth);
+        out["verified_no_mate_through_depth"] =
+            none_if_negative(result.verified_no_mate_through_depth);
+        out["minimal_within_range"] = result.mate_depth >= 0;
+        out["permanent_no_mate_proven"] = permanent;
+        out["permanent_no_mate_certificate"] = certificate_to_py(result.certificate);
+        out["jobs"] = result.jobs;
+        out["exact"] = result.exact;
+        if (!permanent)
+          out["restricted_probe"] = !result.exact;
+        out["required_root_action"] =
+            required_root_action ? py::cast(*required_root_action) : py::none();
+        out["required_root_action_usi"] = py::none();
+        out["attempts"] = attempts;
+        out["stats"] = sweep_stats_to_py(result);
+        return out;
+      },
+      py::arg("game"), py::arg("attacker"), py::arg("min_depth"), py::arg("max_depth"),
+      py::arg("max_nodes"), py::arg("time_limit_seconds"), py::arg("required_root_action"),
+      py::arg("preferred_attacker_actions"), py::arg("jobs"), py::arg("cancellation_token"),
+      py::arg("include_proof_dag"), py::arg("proof_dag_node_limit"),
+      py::arg("proof_dag_edge_limit"), py::arg("proof_dag_format"), py::arg("order_hints"),
+      py::arg("line_transplant"), py::arg("no_take_probe"), py::arg("max_memo_states"));
+  m.def(
+      "mate_anytime_search_cpp",
+      [](const Game &game, int attacker, int min_depth, int max_depth, uint64_t max_nodes,
+         double time_limit_seconds, std::optional<uint64_t> required_root_action,
+         std::vector<uint64_t> preferred_attacker_actions, unsigned jobs,
+         std::shared_ptr<csplendor::solver_internal::RevealSearchCancellationToken> cancellation_token,
+         const std::optional<MateOrderHintsHandle> &order_hints, bool line_transplant,
+         bool no_take_probe, size_t max_memo_states) {
+        const csplendor::ExactMateSearchResult result = run_sweep(
+            game,
+            sweep_config(attacker, min_depth, max_depth, max_nodes, time_limit_seconds,
+                         required_root_action, std::move(preferred_attacker_actions), jobs,
+                         std::move(cancellation_token), order_hints, line_transplant,
+                         no_take_probe, max_memo_states),
+            &csplendor::anytime_mate_search);
+        py::dict out;
+        out["status"] = result.status;
+        out["stop_reason"] = result.stop_reason;
+        if (!result.certificate.kind.empty()) {
+          out["mate_depth"] = py::none();
+          out["winning_root_action"] = py::none();
+          out["winning_root_action_usi"] = py::none();
+          out["minimal_depth_proven"] = false;
+          out["permanent_no_mate_proven"] = true;
+          out["permanent_no_mate_certificate"] = certificate_to_py(result.certificate);
+          out["attempts"] = py::list();
+          py::dict stats;
+          stats["nodes"] = 0;
+          stats["elapsed_ms"] = 0.0;
+          out["stats"] = stats;
+          return out;
+        }
+
+        py::list attempts;
+        for (const csplendor::ExactMateAttempt &attempt : result.attempts) {
+          const RevealVerifiedSearchResult &search = attempt.search;
+          py::dict item;
+          item["depth"] = attempt.depth;
+          item["status"] = attempt.status;
+          item["native_status"] = native_status(search);
+          item["reason"] = search.reason;
+          item["unknown_reason"] = none_if_empty(search.unknown_reason);
+          item["stats"] = search_stats_to_py(search.stats);
+          item["line"] = line_to_py(search.line);
+          item["jobs"] = search.jobs;
+          attempts.append(item);
+        }
+        out["attacker"] = attacker;
+        out["min_depth"] = min_depth;
+        out["max_depth"] = max_depth;
+        out["mate_depth"] = none_if_negative(result.mate_depth);
+        out["winning_root_action"] =
+            result.has_winning_root_action ? py::cast(result.winning_root_action) : py::none();
+        out["winning_root_action_usi"] = py::none();
+        out["minimal_depth_proven"] = false;
+        out["verified_no_mate_through_depth"] = py::none();
+        out["permanent_no_mate_proven"] = false;
+        out["permanent_no_mate_certificate"] = py::none();
+        out["jobs"] = result.jobs;
+        out["attempts"] = attempts;
+        py::dict stats;
+        stats["nodes"] = result.nodes;
+        stats["elapsed_ms"] = result.elapsed_ms;
+        out["stats"] = stats;
+        return out;
+      },
+      py::arg("game"), py::arg("attacker"), py::arg("min_depth"), py::arg("max_depth"),
+      py::arg("max_nodes"), py::arg("time_limit_seconds"), py::arg("required_root_action"),
+      py::arg("preferred_attacker_actions"), py::arg("jobs"), py::arg("cancellation_token"),
+      py::arg("order_hints"), py::arg("line_transplant"), py::arg("no_take_probe"),
+      py::arg("max_memo_states"));
 
   m.def(
       "near_mate_search",
@@ -674,35 +956,6 @@ void bind_solvers(py::module_ &m) {
                        .expand_frontier(input_snapshot, edge_limit);
         }
 
-        py::dict stats;
-        stats["nodes"] = result.stats.nodes;
-        stats["hint_lookups"] = result.stats.hint_lookups;
-        stats["hint_hits"] = result.stats.hint_hits;
-        stats["hint_restricted_nodes"] = result.stats.hint_restricted_nodes;
-        stats["line_order_hits"] = result.stats.line_order_hits;
-        stats["probe_dropped_actions"] = result.stats.probe_dropped_actions;
-        stats["memo_flushes"] = result.stats.memo_flushes;
-        stats["blank_cut_attempts"] = result.stats.blank_cut_attempts;
-        stats["blank_cut_proofs"] = result.stats.blank_cut_proofs;
-        stats["last_reply_cut_attempts"] = result.stats.last_reply_cut_attempts;
-        stats["last_reply_cut_proofs"] = result.stats.last_reply_cut_proofs;
-        stats["reach_cut_refutations"] = result.stats.reach_cut_refutations;
-        stats["memo_hits"] = result.stats.memo_hits;
-        stats["terminal_nodes"] = result.stats.terminal_nodes;
-        stats["legal_moves"] = result.stats.legal_moves;
-        stats["reveal_branches"] = result.stats.reveal_branches;
-        stats["final_round_reveal_collapses"] =
-            result.stats.final_round_reveal_collapses;
-        stats["final_round_score_prunes"] =
-            result.stats.final_round_score_prunes;
-        stats["final_round_direct_resolutions"] =
-            result.stats.final_round_direct_resolutions;
-        stats["oracle_purchase_actions"] = result.stats.oracle_purchase_actions;
-        stats["oracle_reserve_actions"] = result.stats.oracle_reserve_actions;
-        stats["deck_reserve_candidates"] = result.stats.deck_reserve_candidates;
-        stats["deck_reserve_branches"] = result.stats.deck_reserve_branches;
-        stats["elapsed_ms"] = result.stats.elapsed_ms;
-
         py::list edges;
         for (const RevealVerifiedFrontierEdge &edge : result.edges) {
           py::dict item;
@@ -733,7 +986,7 @@ void bind_solvers(py::module_ &m) {
                                         ? py::none()
                                         : py::cast(result.unknown_reason);
         payload["memoized_states"] = result.memoized_states;
-        payload["stats"] = stats;
+        payload["stats"] = search_stats_to_py(result.stats);
         payload["edges"] = edges;
         return payload;
       },
@@ -888,60 +1141,16 @@ void bind_solvers(py::module_ &m) {
           result = solver.solve(input_snapshot);
         }
 
-        py::dict stats;
-        stats["nodes"] = result.stats.nodes;
-        stats["hint_lookups"] = result.stats.hint_lookups;
-        stats["hint_hits"] = result.stats.hint_hits;
-        stats["hint_restricted_nodes"] = result.stats.hint_restricted_nodes;
-        stats["line_order_hits"] = result.stats.line_order_hits;
-        stats["probe_dropped_actions"] = result.stats.probe_dropped_actions;
-        stats["memo_flushes"] = result.stats.memo_flushes;
-        stats["blank_cut_attempts"] = result.stats.blank_cut_attempts;
-        stats["blank_cut_proofs"] = result.stats.blank_cut_proofs;
-        stats["last_reply_cut_attempts"] = result.stats.last_reply_cut_attempts;
-        stats["last_reply_cut_proofs"] = result.stats.last_reply_cut_proofs;
-        stats["reach_cut_refutations"] = result.stats.reach_cut_refutations;
-        stats["memo_hits"] = result.stats.memo_hits;
-        stats["terminal_nodes"] = result.stats.terminal_nodes;
-        stats["legal_moves"] = result.stats.legal_moves;
-        stats["reveal_branches"] = result.stats.reveal_branches;
-        stats["final_round_reveal_collapses"] =
-            result.stats.final_round_reveal_collapses;
-        stats["final_round_score_prunes"] =
-            result.stats.final_round_score_prunes;
-        stats["final_round_direct_resolutions"] =
-            result.stats.final_round_direct_resolutions;
-        stats["oracle_purchase_actions"] =
-            result.stats.oracle_purchase_actions;
-        stats["oracle_reserve_actions"] =
-            result.stats.oracle_reserve_actions;
-        stats["deck_reserve_candidates"] =
-            result.stats.deck_reserve_candidates;
-        stats["deck_reserve_branches"] = result.stats.deck_reserve_branches;
-        stats["elapsed_ms"] = result.stats.elapsed_ms;
-
-        py::list line;
-        for (const RevealVerifiedLineEntry &entry : result.line) {
-          py::dict item;
-          item["action_code"] = entry.action_code;
-          item["reveal_card"] =
-              entry.reveal_card < 0 ? py::none() : py::cast(entry.reveal_card);
-          item["action_count"] = entry.action_count;
-          line.append(item);
-        }
-
         py::dict payload;
         payload["proven"] = result.proven;
         payload["attacker"] = result.attacker;
         payload["depth"] = result.depth;
         payload["reason"] = result.reason;
-        payload["unknown_reason"] =
-            result.unknown_reason.empty() ? py::none()
-                                          : py::cast(result.unknown_reason);
+        payload["unknown_reason"] = none_if_empty(result.unknown_reason);
         payload["memoized_states"] = result.memoized_states;
         payload["jobs"] = result.jobs;
-        payload["stats"] = stats;
-        payload["line"] = line;
+        payload["stats"] = search_stats_to_py(result.stats);
+        payload["line"] = line_to_py(result.line);
         payload["proof_dag"] =
             proof_dag_format == "compact"
                 ? proof_dag_to_py_compact(result.proof_dag)

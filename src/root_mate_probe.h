@@ -183,7 +183,7 @@ inline SweepResult anytime_sweep(const Game &game, int attacker,
       break;
     }
     // search_reveal_verified_mate_anytime over this single depth.
-    const std::string certificate = permanent_no_mate_reason(game, attacker);
+    const std::string certificate = permanent_no_mate_certificate(game, attacker).kind;
     if (!certificate.empty()) {
       sweep.stop_reason = certificate;
       break;

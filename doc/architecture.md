@@ -12,7 +12,7 @@ bindingを管理する。GUI、学習実験、モデル、収集データは対�
 Python利用者（dlsplendor、splendorgui など）
         |
         v
-Python package helpers（詰み探索の深さ掃引、USI/SPN/KIFU codec）
+Python package helpers（詰み探索の深さ掃引の包み・MateSearchSession、USI/SPN/KIFU codec）
         |
         v
 pybind11 subsystem registrations

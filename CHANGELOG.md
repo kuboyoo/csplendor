@@ -1,5 +1,30 @@
 # 変更履歴 / Changelog
 
+## 未出荷：深さ掃引を C++ に寄せる（2026-12-19、第3次計画の段 3）
+
+返り値は変えない。`search_reveal_verified_mate_depths` と `search_reveal_verified_mate_anytime` の返り値の辞書を、
+動かす前に ae88d07 で記録し（`tests/test_mate_depth_golden.py`、キーの順と拒む引数の文言まで）、動かした後も同じ。
+`tests/test_engine_golden.py` も同じ。移行の手段は用意しない。
+
+- 深さのループと永続の不詰みの証明を C++ の `src/exact_mate_search.h` に寄せた。これまで C++ の `exact_mate_search`
+  （WASM と `root_mate_probe` 用）は Python の深さ掃引の写しだった。`exact_mate_search` を Python 版の全機能
+  （`required_root_action`・優先手・証明 DAG・順序表・制限つきの探り・`line_transplant`・キャンセル・各深さの記録）に
+  広げ、anytime の掃引を `anytime_mate_search` として足した。証明は `permanent_no_mate_certificate` の 1 つにし、
+  `MateSearchSession.search` もこれを使う。`ExactMateSearchConfig` / `ExactMateSearchResult` の既存のメンバーは変えない
+  （splendorgui の `bindings_lab.cpp` が読む）。
+- `csplendor/mate_depth.py` は引数の検査と、`format` と USI の文字列の追加だけになった（523 行 → 159 行）。返り値の辞書は
+  binding の `mate_depth_search_cpp` / `mate_anytime_search_cpp` が作る。1 回の探索の統計の辞書は、
+  `solve_reveal_verified_mate_cpp`・`solve_reveal_verified_frontier_cpp` と共通の関数で作る（キーは同じ）。
+- native test `mate_depth_sweep_unit` を足した（乱数の終盤で、反証の連続・詰みの最短・主手順の初手の再証明・スレッド数で
+  判定が変わらないこと・anytime が反証を主張しないこと・予算・キャンセル・制限つきの探り・証明。sanitizer でも走る）。
+- `tests/test_solver_memory_budget.py` の深さ掃引の 2 件は Python の関数を差し替えて表の上限の渡し方を見ていた。
+  上限は C++ で 1 回だけ決めるので、明示した上限・自動の上限での flush の有無で確かめる形に書き直した。
+- 速さ（2026-12-19、ae88d07 との交互 7 回の中央値）: 小さな掃引 1,160 回（終盤 29 局面の深さ 1〜3、両関数）は
+  0.219 → 0.145 秒（Python のループと辞書の分）。BENCH の深さ 1〜4（root の順序表つき。dlsplendor の mate_hints と同じ
+  使い方）は `jobs=1` で 1.473 → 1.424 秒、`jobs=4` で 0.458 → 0.464 秒（並列のゆらぎの内）。`root_mate_probe` 1,044 回は
+  0.155 → 0.152 秒。命令数（`scripts/perf_instructions.py`）は 0.997〜1.000 倍。
+- `root_mate_probe` の結果は 348 局面（3 周）で ae88d07 と同一（ノード上限だけ、`endgame_exact_depth = 3`）。
+
 ## 未出荷：最適化スイッチを消し、V3 の混ぜ直しを OS によらなくする（2026-12-19、第3次計画の段 2）
 
 挙動を変えるのは V3 の混ぜ直しだけ（下の最後の項）。ほかは `tests/test_engine_golden.py` のビット一致層が同じ。

@@ -10,19 +10,31 @@ from ._csplendor import (
     Game,
     MateSearchCancellationToken,
     NativeMateSearchSession,
+    default_mate_jobs,
+    permanent_no_mate_certificate,
     resolve_max_memo_states,
 )
 from .api.usi_kifu import action_to_usi
 from .mate_depth import (
     MATE_DEPTH_SEARCH_FORMAT,
-    _native_status,
-    _permanent_no_mate_certificate,
-    _resolved_jobs,
     search_reveal_verified_mate_anytime,
     search_reveal_verified_mate_depths,
 )
 
 MATE_SEARCH_SESSION_FORMAT = "csplendor_mate_search_session_v1"
+
+
+def _resolved_jobs(jobs: int) -> int:
+    """Threads of the native searches: 0 is ``default_mate_jobs()``."""
+    return default_mate_jobs() if jobs == 0 else jobs
+
+
+def _native_status(raw: dict[str, Any]) -> str:
+    if bool(raw["proven"]):
+        return "mate"
+    if raw["unknown_reason"] is not None:
+        return "unknown"
+    return "no_mate"
 
 
 class MateSearchSession:
@@ -371,7 +383,7 @@ class MateSearchSession:
         cache_before = self.memoized_states
         # One table cap for the whole call (doc/mate_usage.md「探索のメモリ予算」).
         max_memo_states = resolve_max_memo_states()
-        certificate = _permanent_no_mate_certificate(game, self.attacker)
+        certificate = permanent_no_mate_certificate(game, self.attacker)
         if certificate is not None:
             return {
                 "format": MATE_SEARCH_SESSION_FORMAT,

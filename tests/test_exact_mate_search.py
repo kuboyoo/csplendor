@@ -1,6 +1,7 @@
-"""exact_mate_search (C++) matches search_reveal_verified_mate_depths(jobs=1).
+"""exact_mate_search's result struct (what WASM reads) matches the dict of search_reveal_verified_mate_depths.
 
-Node limits only, so both are deterministic.
+Both run the same C++ sweep (src/exact_mate_search.h); this checks the two views of it. Node limits only, so both
+are deterministic.
 """
 
 from __future__ import annotations
