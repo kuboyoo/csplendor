@@ -27,6 +27,10 @@ def _check_range(attacker: int, min_depth: int, max_depth: int) -> None:
         raise ValueError("depth range must satisfy 0 <= min_depth <= max_depth")
 
 
+def _legal_codes(game: Game) -> set[int]:
+    return {int(action.pack()) for action in game.legal_actions}
+
+
 def _add_usi(game: Game, result: dict[str, Any], *keys: str) -> dict[str, Any]:
     """Fill ``<key>_usi`` for each action code in ``keys`` that is legal at the root."""
     codes = {key: result[key] for key in keys if result[key] is not None}
@@ -80,6 +84,12 @@ def search_reveal_verified_mate_depths(
         raise ValueError("proof DAG limits must be non-negative")
     if proof_dag_format not in {"v1", "compact"}:
         raise ValueError("proof_dag_format must be 'v1' or 'compact'")
+    if required_root_action is not None:
+        if int(game.current_player) != attacker:
+            raise ValueError("required_root_action requires attacker to move")
+        required_root_action = int(required_root_action)
+        if required_root_action not in _legal_codes(game):
+            raise ValueError("required_root_action must be legal in the root state")
     result = mate_depth_search_cpp(
         game,
         attacker=attacker,
@@ -87,7 +97,7 @@ def search_reveal_verified_mate_depths(
         max_depth=max_depth,
         max_nodes=max_nodes,
         time_limit_seconds=time_limit_seconds,
-        required_root_action=None if required_root_action is None else int(required_root_action),
+        required_root_action=required_root_action,
         preferred_attacker_actions=[int(code) for code in preferred_attacker_actions or []],
         jobs=jobs,
         cancellation_token=cancellation_token,
@@ -131,6 +141,12 @@ def search_reveal_verified_mate_anytime(
     _check_range(attacker, min_depth, max_depth)
     if max_nodes < 0 or time_limit_seconds < 0 or jobs < 0:
         raise ValueError("search limits and jobs must be non-negative")
+    if required_root_action is not None:
+        required_root_action = int(required_root_action)
+        if int(game.current_player) != attacker:
+            raise ValueError("required_root_action requires attacker to move")
+        if required_root_action not in _legal_codes(game):
+            raise ValueError("required_root_action must be legal in the root state")
     result = mate_anytime_search_cpp(
         game,
         attacker=attacker,
@@ -138,7 +154,7 @@ def search_reveal_verified_mate_anytime(
         max_depth=max_depth,
         max_nodes=max_nodes,
         time_limit_seconds=time_limit_seconds,
-        required_root_action=None if required_root_action is None else int(required_root_action),
+        required_root_action=required_root_action,
         preferred_attacker_actions=[int(code) for code in preferred_attacker_actions or []],
         jobs=jobs,
         cancellation_token=cancellation_token,

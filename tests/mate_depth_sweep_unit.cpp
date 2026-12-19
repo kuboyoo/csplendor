@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <random>
 #include <stdexcept>
@@ -165,8 +166,9 @@ void test_certificate_and_required_root_action() {
               finished.certificate.winner == game.winner() && finished.attempts.empty() &&
               finished.verified_no_mate_through_depth == 3,
           "a lost game is a permanent no-mate");
-  require(anytime_mate_search(game, sweep(loser, 3, 1)).status == "permanent_no_mate",
-          "the anytime sweep checks the certificate too");
+  const ExactMateSearchResult lost = anytime_mate_search(game, sweep(loser, 3, 1));
+  require(lost.status == "permanent_no_mate" && !lost.exact,
+          "the anytime sweep checks the certificate too, and is never exact");
 
   const Game open = random_endgame(7, 10);
   ExactMateSearchConfig required = sweep(1 - open.current_player(), 2, 1);
@@ -180,6 +182,29 @@ void test_certificate_and_required_root_action() {
   require(rejected, "a required root move needs the attacker to move");
 }
 
+// The limits at their edges: no clock is read for these results.
+void test_limit_edges() {
+  const Game game = random_endgame(7, 10);
+  const int attacker = game.current_player();
+  ExactMateSearchConfig nan = sweep(attacker, 3, 1);
+  nan.time_limit_seconds = std::numeric_limits<double>::quiet_NaN();
+  const ExactMateSearchResult never = exact_mate_search(game, nan);
+  require(never.status == "unknown" && never.stop_reason == "cumulative time limit exceeded" &&
+              never.attempts.empty(),
+          "a NaN limit stops the exact sweep before its first depth");
+  require(anytime_mate_search(game, nan).stop_reason != "cumulative time limit exceeded",
+          "a NaN limit leaves the anytime sweep unlimited");
+
+  // INT_MAX depths: the depth arithmetic must not overflow (UBSan).
+  ExactMateSearchConfig deep = sweep(attacker, std::numeric_limits<int>::max(), 1);
+  deep.min_depth = 0;
+  deep.max_nodes = 5;
+  for (auto search : {&csplendor::exact_mate_search, &csplendor::anytime_mate_search}) {
+    const ExactMateSearchResult result = search(game, deep);
+    require(!result.attempts.empty() && result.nodes >= 1, "the deep sweep searches");
+  }
+}
+
 } // namespace
 
 int main() {
@@ -187,6 +212,7 @@ int main() {
     test_exact_sweep_is_sound();
     test_budgets_cancellation_and_restricted_probes();
     test_certificate_and_required_root_action();
+    test_limit_edges();
   } catch (const std::exception &exc) {
     std::cerr << "mate_depth_sweep_unit: " << exc.what() << "\n";
     return 1;

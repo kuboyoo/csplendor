@@ -2,9 +2,9 @@
 
 ## 未出荷：深さ掃引を C++ に寄せる（2026-12-19、第3次計画の段 3）
 
-返り値は変えない。`search_reveal_verified_mate_depths` と `search_reveal_verified_mate_anytime` の返り値の辞書を、
-動かす前に ae88d07 で記録し（`tests/test_mate_depth_golden.py`、キーの順と拒む引数の文言まで）、動かした後も同じ。
-`tests/test_engine_golden.py` も同じ。移行の手段は用意しない。
+返り値の辞書と拒む引数は変えない。`search_reveal_verified_mate_depths` と `search_reveal_verified_mate_anytime` の
+返り値の辞書を、動かす前に ae88d07 で記録し（`tests/test_mate_depth_golden.py`、キーの順と拒む引数の型・文言まで）、
+動かした後も同じ。`tests/test_engine_golden.py` も同じ。変わる点は下の最後の項。移行の手段は用意しない。
 
 - 深さのループと永続の不詰みの証明を C++ の `src/exact_mate_search.h` に寄せた。これまで C++ の `exact_mate_search`
   （WASM と `root_mate_probe` 用）は Python の深さ掃引の写しだった。`exact_mate_search` を Python 版の全機能
@@ -12,7 +12,7 @@
   広げ、anytime の掃引を `anytime_mate_search` として足した。証明は `permanent_no_mate_certificate` の 1 つにし、
   `MateSearchSession.search` もこれを使う。`ExactMateSearchConfig` / `ExactMateSearchResult` の既存のメンバーは変えない
   （splendorgui の `bindings_lab.cpp` が読む）。
-- `csplendor/mate_depth.py` は引数の検査と、`format` と USI の文字列の追加だけになった（523 行 → 159 行）。返り値の辞書は
+- `csplendor/mate_depth.py` は引数の検査と、`format` と USI の文字列の追加だけになった（523 行 → 175 行）。返り値の辞書は
   binding の `mate_depth_search_cpp` / `mate_anytime_search_cpp` が作る。1 回の探索の統計の辞書は、
   `solve_reveal_verified_mate_cpp`・`solve_reveal_verified_frontier_cpp` と共通の関数で作る（キーは同じ）。
 - native test `mate_depth_sweep_unit` を足した（乱数の終盤で、反証の連続・詰みの最短・主手順の初手の再証明・スレッド数で
@@ -24,6 +24,25 @@
   使い方）は `jobs=1` で 1.473 → 1.424 秒、`jobs=4` で 0.458 → 0.464 秒（並列のゆらぎの内）。`root_mate_probe` 1,044 回は
   0.155 → 0.152 秒。命令数（`scripts/perf_instructions.py`）は 0.997〜1.000 倍。
 - `root_mate_probe` の結果は 348 局面（3 周）で ae88d07 と同一（ノード上限だけ、`endgame_exact_depth = 3`）。
+- 第三者チェック（Astra・Neon）の指摘で直したもの:
+  - `required_root_action` の検査を Python に戻した。`2**64 - 1` が C++ の「指定なし」と同じ値になって検査をすり抜け、
+    指定なしで探していた。負の値と `2**64` 以上は pybind11 の変換で `TypeError` になっていた。前と同じく `ValueError`。
+  - 厳密な掃引の `time_limit_seconds = NaN` が上限なしになっていた。前と同じく最初の深さの前に
+    `unknown`（`cumulative time limit exceeded`）で止まる。anytime の NaN は前と同じく上限なし。
+  - 深さの計算を 64 ビットにした。`max_depth = 2**31 - 1` で `int` があふれていた（未定義動作）。
+  - golden の 1 ns の 2 件は、時計の刻みの粗い端末（Windows の 100 ns など）で経過が 0 と読めて最初の深さに入りうる
+    ので、golden から外して形だけを確かめるテストにした。最初の深さの前に時間で止まる道は NaN で決定的に確かめる。
+    境界の値（`required_root_action` の -1・2^64−1・2^64、時間の +inf・NaN、深さ 2^31−1）を golden に足し、
+    jobs=2 の深い件でもキーの順・`jobs`・初手の合法性・ノード数の和を確かめる。
+  - anytime の C++ の結果の `exact` を、永続の不詰みのときも false にした。`<cstddef>` を足した。
+  - 表の上限を深さごとに解き直す退行を捕まえるテスト（`memory_budget_bytes` と明示の上限でノード数が同じ）を足した。
+- 変わる点（返り値の辞書と拒む引数は同じ）:
+  - 時間の累計に、深さごとの Python の処理（辞書の生成・統計の和・次の呼び出し）が入らなくなった。同じ上限でも、
+    届く深さや止まる理由が前と違いうる。
+  - GIL は深さごとではなく掃引の全体で 1 回だけ外す。別のスレッドからのキャンセルは前と同じく効く。
+  - C++ の `exact_mate_search` を直接呼ぶとき、表の上限の解決を時計の開始の前にした（`elapsed_ms` に入らない）。
+    NaN の時間上限は上限なしから「最初の深さの前に止まる」になった（Python 版に合わせた）。
+  - `min_depth`・`max_depth` が 2^31−1 を超えると呼び出しの時点で `TypeError`（前はその深さに来たときだけ）。
 
 ## 未出荷：最適化スイッチを消し、V3 の混ぜ直しを OS によらなくする（2026-12-19、第3次計画の段 2）
 

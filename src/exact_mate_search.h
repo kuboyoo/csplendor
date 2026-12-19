@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -84,7 +85,10 @@ struct ExactMateSearchConfig {
   int min_depth = 1;
   int max_depth = 3;
   uint64_t max_nodes = 0;          // cumulative over all depths, 0 = unlimited
-  double time_limit_seconds = 0.0; // cumulative over all depths, 0 = unlimited
+  // Cumulative over all depths; 0 or less = unlimited. NaN stops
+  // exact_mate_search before its first depth and leaves anytime_mate_search
+  // unlimited (the former Python sweeps).
+  double time_limit_seconds = 0.0;
   // Table cap; 0 = from memory_budget_bytes (0 = the free memory), fixed once
   // per call (doc/mate_usage.md「探索のメモリ予算」).
   size_t max_memo_states = 0;
@@ -93,7 +97,8 @@ struct ExactMateSearchConfig {
   // 1 = the serial search, 0 = default_mate_jobs().
   unsigned jobs = 1;
   // The root move to prove (Action::pack(); the attacker must be to move),
-  // UINT64_MAX = any.
+  // UINT64_MAX = any (no legal move packs to it; the Python wrapper checks
+  // its argument before it gets here).
   uint64_t required_root_action = UINT64_MAX;
   std::vector<uint64_t> preferred_attacker_actions; // tried first
   // The proof DAG of the mate (exact_mate_search only, not with a restricted
@@ -244,15 +249,19 @@ inline ExactMateSearchResult exact_mate_search(const Game &game,
   result.exact = !restricted;
   result.status = "no_mate_within_max_depth";
   result.stop_reason = "max_depth_reached";
-  for (int depth = config.min_depth; depth <= config.max_depth; ++depth) {
+  // A NaN limit is a limit that is never met (as the former Python sweep):
+  // the sweep stops before the first depth. Zero and below are unlimited.
+  const bool timed = !(config.time_limit_seconds <= 0.0);
+  // 64 bits: max_depth may be INT_MAX.
+  for (int64_t next = config.min_depth; next <= config.max_depth; ++next) {
+    const int depth = static_cast<int>(next);
     if (config.max_nodes != 0 && result.nodes >= config.max_nodes) {
       result.status = "unknown";
       result.stop_reason = "cumulative node limit exceeded";
       break;
     }
-    const double remaining_time =
-        config.time_limit_seconds > 0.0 ? config.time_limit_seconds - seconds_since(started) : 0.0;
-    if (config.time_limit_seconds > 0.0 && remaining_time <= 0.0) {
+    const double remaining_time = timed ? config.time_limit_seconds - seconds_since(started) : 0.0;
+    if (timed && !(remaining_time > 0.0)) {
       result.status = "unknown";
       result.stop_reason = "cumulative time limit exceeded";
       break;
@@ -311,13 +320,16 @@ inline ExactMateSearchResult anytime_mate_search(const Game &game,
       resolve_max_memo_states(config.max_memo_states, config.memory_budget_bytes);
   const auto started = Clock::now();
   ExactMateSearchResult result = start(game, config);
+  result.exact = false;
   if (!result.certificate.kind.empty())
     return result;
-  result.exact = false;
   result.status = "no_mate_found";
   result.stop_reason = "max_depth_reached_without_proof";
-  for (int depth = config.min_depth; depth <= config.max_depth; ++depth) {
-    const int attempts_left = config.max_depth - depth + 1;
+  // 64 bits: max_depth may be INT_MAX. Only a positive limit is a limit
+  // (NaN is unlimited, as the former Python sweep).
+  for (int64_t next = config.min_depth; next <= config.max_depth; ++next) {
+    const int depth = static_cast<int>(next);
+    const int64_t attempts_left = int64_t{config.max_depth} - next + 1;
     if (config.max_nodes != 0 && result.nodes >= config.max_nodes) {
       result.stop_reason = "cumulative node limit exceeded";
       break;
@@ -341,7 +353,8 @@ inline ExactMateSearchResult anytime_mate_search(const Game &game,
                                         static_cast<uint64_t>(attempts_left));
     ExactMateAttempt &attempt = result.attempts.emplace_back();
     attempt.depth = depth;
-    attempt.search = solve_depth(game, config, depth, attempt_nodes, remaining_time / attempts_left,
+    attempt.search = solve_depth(game, config, depth, attempt_nodes,
+                                 remaining_time / static_cast<double>(attempts_left),
                                  max_memo_states, false, false);
     result.nodes += attempt.search.stats.nodes;
     attempt.status = attempt.search.proven ? "mate" : "inconclusive";

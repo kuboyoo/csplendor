@@ -1,6 +1,6 @@
 # csplendor アーキテクチャ
 
-最終更新: 2026-12-18
+最終更新: 2026-12-19
 
 `csplendor` は2人用 Splendor の状態、合法手、局面更新、探索、C++/Python
 bindingを管理する。GUI、学習実験、モデル、収集データは対象外である。USIの仕様は
@@ -49,7 +49,8 @@ pybind11 subsystem registrations
   複数の対局の葉を1つのバッチにまとめ、対局単位でマルチスレッド化する。
 - solver: visible-onlyとreveal-verifiedのfacadeはPImplを使い、共通value type、hidden outcome、
   proof DAG storageをcompiled coreへ分離する。並列の詰み探索は`parallel_mate_solver.h`、
-  準詰みは`near_mate_probe.h`、根の詰みの見張りは`root_mate_probe.h`にある。
+  準詰みは`near_mate_probe.h`、根の詰みの見張りは`root_mate_probe.h`、深さ掃引（厳密と anytime、
+  永続の不詰みの証明）は`exact_mate_search.h`にある。
 
 CMakeでは公開include/CPU設定を`csplendor_core_config`、非template実装を
 `csplendor_core`に置く。Python module初期化は薄い`bindings.cpp`からdomain、rules、

@@ -58,3 +58,23 @@ def test_depth_sweep_passes_one_cap_to_every_depth(jobs):
     for searched in (capped, explicit, detected):
         assert searched["status"] == "no_mate_within_max_depth"
         assert searched["verified_no_mate_through_depth"] == 3
+
+
+def test_depth_sweep_resolves_the_budget_once_for_every_depth():
+    # A budget of 50 states must reach every depth's search as the same cap.
+    # A sweep that let each depth resolve its own cap (from the free memory)
+    # would not flush and would visit fewer nodes.
+    game = load_game_from_usi_text(BENCH_POSITION)
+
+    def nodes(**fields):
+        config = cs.ExactMateSearchConfig()
+        config.attacker, config.min_depth, config.max_depth = 0, 1, 3
+        for name, value in fields.items():
+            setattr(config, name, value)
+        result = cs.exact_mate_search(game, config)
+        assert result.status == "no_mate_within_max_depth"
+        return result.nodes
+
+    budgeted = nodes(memory_budget_bytes=50 * BYTES_PER_STATE)
+    assert budgeted == nodes(max_memo_states=50)
+    assert budgeted > nodes(max_memo_states=5_000_000)

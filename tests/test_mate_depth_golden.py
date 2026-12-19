@@ -7,9 +7,10 @@ key order included (``json.dumps`` of both), and so are the messages of the reje
 Time-dependent values:
 
 - every ``elapsed_ms`` is checked to be a non-negative float, then dropped from the comparison;
-- a time limit is either large (60 s, never reached) or so small (1 ns) that it runs out before the first depth.
-  A limit that runs out in the middle of a search stops at a node count that depends on the machine, so it is
-  only checked for its shape (``test_time_limit_in_the_middle_of_a_search``);
+- a recorded time limit is never reached (60 s, +inf), or never met by construction: NaN stops the exact sweep
+  before its first depth (and leaves the anytime sweep unlimited), as it did in Python. A limit that runs out
+  during the sweep (50 ms, 1 ns) stops at a point that depends on the machine and its clock resolution, so it is
+  only checked for its shape (``test_time_limit_runs_out_during_the_sweep``);
 - ``jobs=0`` resolves to ``default_mate_jobs()``, which depends on the machine: it is checked, then replaced by "auto";
 - ``jobs=2`` runs depths below 3 on one thread, so it is recorded whole up to depth 2. Deeper parallel searches
   keep only the verdicts (nodes and lines may differ between runs).
@@ -36,7 +37,7 @@ from tests.test_reveal_verified_solver import (
 
 GOLDEN = Path(__file__).parent / "data" / "mate_depth_golden.json"
 LONG = 60.0
-TINY = 1e-9
+INT_MAX = 2**31 - 1
 
 
 def _bench():
@@ -122,7 +123,11 @@ def _cases():
          True),
         ("d-six-long", "depths", six, lambda: dict(attacker=0, min_depth=4, max_depth=6, time_limit_seconds=LONG),
          True),
-        ("d-six-tiny", "depths", six, lambda: dict(attacker=0, min_depth=4, max_depth=6, time_limit_seconds=TINY),
+        ("d-six-inf", "depths", six, lambda: dict(attacker=0, min_depth=4, max_depth=6,
+                                                  time_limit_seconds=float("inf")), True),
+        ("d-six-nan", "depths", six, lambda: dict(attacker=0, min_depth=4, max_depth=6,
+                                                  time_limit_seconds=float("nan")), True),
+        ("d-huge-depth", "depths", six, lambda: dict(attacker=0, min_depth=0, max_depth=INT_MAX, max_nodes=3_000),
          True),
         ("d-cancelled", "depths", six, lambda: dict(attacker=0, min_depth=4, max_depth=6,
                                                     cancellation_token=_cancelled()), True),
@@ -183,7 +188,11 @@ def _cases():
         ("a-six-nodes-zero", "anytime", six, lambda: dict(attacker=0, min_depth=1, max_depth=6, max_nodes=1), True),
         ("a-six-long", "anytime", six, lambda: dict(attacker=0, min_depth=1, max_depth=6, time_limit_seconds=LONG),
          True),
-        ("a-six-tiny", "anytime", six, lambda: dict(attacker=0, min_depth=1, max_depth=6, time_limit_seconds=TINY),
+        ("a-six-inf", "anytime", six, lambda: dict(attacker=0, min_depth=1, max_depth=6,
+                                                   time_limit_seconds=float("inf")), True),
+        ("a-six-nan", "anytime", six, lambda: dict(attacker=0, min_depth=1, max_depth=6,
+                                                   time_limit_seconds=float("nan")), True),
+        ("a-huge-depth", "anytime", six, lambda: dict(attacker=0, min_depth=0, max_depth=INT_MAX, max_nodes=5),
          True),
         ("a-cancelled", "anytime", six, lambda: dict(attacker=0, min_depth=1, max_depth=6,
                                                      cancellation_token=_cancelled()), True),
@@ -244,6 +253,11 @@ def _errors():
             (f"{function}-jobs", function, five, lambda: dict(base, jobs=-1)),
             (f"{function}-two", function, five, lambda: dict(base, attacker=2, max_nodes=-1)),
             (f"{function}-required-illegal", function, five, lambda: dict(base, required_root_action=illegal())),
+            (f"{function}-required-negative", function, five, lambda: dict(base, required_root_action=-1)),
+            (f"{function}-required-u64max", function, five, lambda: dict(base, required_root_action=2**64 - 1)),
+            (f"{function}-required-u64over", function, five, lambda: dict(base, required_root_action=2**64)),
+            (f"{function}-required-negative-defender", function, five,
+             lambda: dict(base, attacker=1, required_root_action=-1)),
             (f"{function}-required-defender", function, five,
              lambda: dict(base, attacker=1, required_root_action=_legal(five())[0])),
         ]
@@ -268,6 +282,12 @@ FUNCTIONS = {
 }
 
 
+def _require_elapsed(result):
+    assert "elapsed_ms" in result["stats"]
+    for attempt in result["attempts"]:
+        assert "elapsed_ms" in attempt["stats"]
+
+
 def _strip_time(value):
     if isinstance(value, dict):
         out = {}
@@ -282,8 +302,16 @@ def _strip_time(value):
     return value
 
 
-def _verdict(result):
+def _verdict(game, result):
+    """The parallel sweeps' verdicts, and the consistency of what is left out."""
+    assert result["stats"]["nodes"] == sum(a["stats"]["nodes"] for a in result["attempts"])
+    if result["winning_root_action"] is not None:
+        assert result["winning_root_action"] in _legal(game)
     return {
+        "keys": list(result),
+        "jobs": result["jobs"],
+        "last_completed_depth": result.get("last_completed_depth"),
+        "winning_root_action": result["winning_root_action"] is not None,
         "status": result["status"],
         "stop_reason": result["stop_reason"],
         "mate_depth": result["mate_depth"],
@@ -298,11 +326,12 @@ def _record(function, make_game, make_kwargs, full):
     before = game.serialize_snapshot()
     result = FUNCTIONS[function](game, **kwargs)
     assert game.serialize_snapshot() == before
+    _require_elapsed(result)
     if kwargs.get("jobs") == 0:
         assert result["jobs"] == cs.default_mate_jobs()
         result = dict(result, jobs="auto")
     if not full:
-        return _verdict(result)
+        return _verdict(game, result)
     return _strip_time(result)
 
 
@@ -321,7 +350,7 @@ def _compute():
 
 @pytest.fixture(scope="module")
 def golden():
-    return json.loads(GOLDEN.read_text())
+    return json.loads(GOLDEN.read_text(encoding="utf-8"))
 
 
 def _dump(value):
@@ -345,12 +374,20 @@ def test_every_recorded_case_is_checked(golden):
     assert sorted(golden["errors"]) == sorted(name for name, *_ in _errors())
 
 
+TIME_STOPS = {
+    # The exact sweep stops at the first depth that runs out of time.
+    "depths": ({"unknown"}, {"cumulative time limit exceeded", "time limit exceeded"}),
+    # The anytime sweep goes on to the next depth after a failed one.
+    "anytime": ({"no_mate_found"}, {"cumulative time limit exceeded", "max_depth_reached_without_proof"}),
+}
+
+
+@pytest.mark.parametrize("seconds", [0.05, 1e-9])
 @pytest.mark.parametrize("function", ["depths", "anytime"])
-def test_time_limit_in_the_middle_of_a_search(function):
-    result = FUNCTIONS[function](_bench(), attacker=0, min_depth=1, max_depth=6, time_limit_seconds=0.05)
-    assert result["status"] in {"unknown", "no_mate_found"}
-    assert result["stop_reason"] in {
-        "cumulative time limit exceeded", "time limit exceeded", "max_depth_reached_without_proof"}
+def test_time_limit_runs_out_during_the_sweep(function, seconds):
+    result = FUNCTIONS[function](_bench(), attacker=0, min_depth=1, max_depth=6, time_limit_seconds=seconds)
+    statuses, reasons = TIME_STOPS[function]
+    assert result["status"] in statuses and result["stop_reason"] in reasons
     assert result["mate_depth"] is None and result["winning_root_action"] is None
     assert result["stats"]["nodes"] == sum(a["stats"]["nodes"] for a in result["attempts"])
     assert result["stats"]["elapsed_ms"] < 5_000

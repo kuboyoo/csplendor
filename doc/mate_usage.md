@@ -489,7 +489,13 @@ dlsplendor の `RootMateSearch.probe` と、状態・深さ・手・停止理由
   証明の種類。C++ の結果は `mate_depth`・`last_completed_depth`・`verified_no_mate_through_depth`（無ければ -1）、
   `exact`、`jobs`（解決後のスレッド数）、`certificate`、各深さの `attempts`（`depth`・`status` と探索の結果）、
   主手順 `line`、`winning_root_action`（pack 値）と `winning_root_action_id`（V5。攻め方の手番のときだけ。
-  無ければ -1）、`nodes`、`elapsed_ms`。Python の返り値の `stats` は各深さの統計の和（`elapsed_ms` は呼び出し全体）。
+  無ければ -1）、`nodes`、`elapsed_ms`。Python の返り値の `stats` は、`search_reveal_verified_mate_depths` が各深さの
+  統計の和、`search_reveal_verified_mate_anytime` が `nodes` と `elapsed_ms` だけ（どちらも `elapsed_ms` は呼び出し全体）。
+- 時間の上限は全深さの累計で、0 以下は上限なし。NaN は、厳密な掃引では満たされない上限として最初の深さの前に
+  止まり、anytime では上限なし（どちらも Python 版のころと同じ）。累計には C++ の掃引の時間だけが入り、Python の
+  引数の検査と返り値の辞書の生成は入らない。
+- `required_root_action` は Python 版が型・攻め方の手番・合法性を検査してから渡す（C++ では `UINT64_MAX` が
+  「指定なし」。合法手の pack 値はこの値にならない）。
 - 設定 `ExactMateSearchConfig` は `attacker`、`min_depth`、`max_depth`、`max_nodes`、`time_limit_seconds`、
   `max_memo_states`、`memory_budget_bytes`（「探索のメモリ予算」。表の上限は呼び出しの開始時に 1 回だけ決め、全深さで
   同じ）、`jobs`（「並列の詰み探索」）、`required_root_action`（攻め方の手番で合法な手だけ）、
