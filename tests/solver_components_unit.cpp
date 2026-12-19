@@ -93,7 +93,7 @@ void test_split_root_purchase_refill_edge_limit() {
   // frontier is complete exactly when the edge limit admits every reveal.
   for (int count : {1, 3, 20}) {
     Game game(42);
-    game.board.decks[0].count = count;
+    game.board.decks[0].count = static_cast<std::uint8_t>(count);
     auto &player = game.board.players[0];
     player.bonuses = {10, 10, 10, 10, 10};
     player.sync_packed();
