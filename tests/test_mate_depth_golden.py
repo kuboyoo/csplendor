@@ -283,9 +283,8 @@ FUNCTIONS = {
 
 
 def _require_elapsed(result):
-    assert "elapsed_ms" in result["stats"]
-    for attempt in result["attempts"]:
-        assert "elapsed_ms" in attempt["stats"]
+    for stats in [result["stats"]] + [attempt["stats"] for attempt in result["attempts"]]:
+        assert isinstance(stats["elapsed_ms"], float) and stats["elapsed_ms"] >= 0.0
 
 
 def _strip_time(value):

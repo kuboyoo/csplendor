@@ -12,6 +12,7 @@
 #include <pybind11/stl.h>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <map>
@@ -711,8 +712,9 @@ void bind_solvers(py::module_ &m) {
         if (config.min_depth < 1 || config.max_depth < config.min_depth ||
             config.endgame_exact_depth < 0)
           throw std::invalid_argument("depth range must satisfy 1 <= min_depth <= max_depth");
-        if (time_limit_seconds && *time_limit_seconds < 0.0)
-          throw std::invalid_argument("time_limit_seconds must be non-negative");
+        // A non-finite limit would overflow the integer clock of the probe's deadline.
+        if (time_limit_seconds && !(std::isfinite(*time_limit_seconds) && *time_limit_seconds >= 0.0))
+          throw std::invalid_argument("time_limit_seconds must be finite and non-negative");
         Game input_snapshot = game.clone_light();
         py::gil_scoped_release release;
         return csplendor::root_mate_probe(input_snapshot, config, previous_value,

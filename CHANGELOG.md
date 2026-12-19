@@ -43,6 +43,8 @@
   - C++ の `exact_mate_search` を直接呼ぶとき、表の上限の解決を時計の開始の前にした（`elapsed_ms` に入らない）。
     NaN の時間上限は上限なしから「最初の深さの前に止まる」になった（Python 版に合わせた）。
   - `min_depth`・`max_depth` が 2^31−1 を超えると呼び出しの時点で `TypeError`（前はその深さに来たときだけ）。
+  - `max_nodes` が 2^64 以上だと、永続の不詰みの局面でも呼び出しの時点で `TypeError`（前は `permanent_no_mate` を返した）。
+- `root_mate_probe` の `time_limit_seconds` に NaN・無限大を渡すと `ValueError` にした（前は締め切りの計算が未定義動作）。
 
 ## 未出荷：最適化スイッチを消し、V3 の混ぜ直しを OS によらなくする（2026-12-19、第3次計画の段 2）
 

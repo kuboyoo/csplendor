@@ -427,7 +427,7 @@ if result.proven:
    `stop_reason = "opponent_hidden_reserve"`。
 3. **予算**: 攻め方の点数が `endgame_points` 以上、または評価値で発火したら「終盤」で、
    `endgame_max_nodes`・`endgame_time_limit_ms` を使う。それ以外は `max_nodes`・`time_limit_ms`。
-   引数 `time_limit_seconds` を渡すと、選んだ時間上限を上書きする。0 は上限なし。
+   引数 `time_limit_seconds` を渡すと、選んだ時間上限を上書きする。0 は上限なし。負・NaN・無限大は `ValueError`。
 4. **探り**: 深さ `min_depth`〜`max_depth` を浅い順に、正の詰み証明だけを探す
    （`MateSearchSession.search_anytime` と同じ予算配分。各深さは残り予算を残りの深さ数で割った分を使い、
    その 1/4 までを置換表の温め（`warm_start_nodes`・`warm_start_time_ms` が上限）に使う）。

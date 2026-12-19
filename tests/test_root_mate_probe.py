@@ -310,3 +310,9 @@ def test_an_uncapped_session_warm_start_still_stops_at_the_deadline(jobs):
     search(cs.Game(0), min_depth=4, max_depth=4,
            time_limit_seconds=UNCAPPED_WARM_LIMIT_MS / 1000.0)
     assert (time.monotonic() - started) * 1000.0 <= UNCAPPED_WARM_BOUND_MS
+
+
+@pytest.mark.parametrize("limit", [-1.0, float("nan"), float("inf")])
+def test_a_negative_or_non_finite_time_limit_is_rejected(limit):
+    with pytest.raises(ValueError, match="time_limit_seconds must be finite and non-negative"):
+        cs.root_mate_probe(cs.Game(0), cs.RootMateProbeConfig(), time_limit_seconds=limit)
