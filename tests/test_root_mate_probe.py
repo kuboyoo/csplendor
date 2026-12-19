@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 import pytest
 
 import csplendor as cs
+from csplendor.api.usi_kifu import spn_to_game
 from scripts.puzzle_engine_adapter import RandomPurchasePlayer
 
 
@@ -242,6 +243,39 @@ def test_budget_and_certificate_stops_match_reference(max_nodes, stop_reason):
     native = _native(game, config)
     assert native["stop_reason"] == stop_reason
     assert native == _reference_probe(game, config)
+
+
+# Mates in 3 that only the exact warm start of the anytime sweep proves: the
+# positive-proof search of the same depth misses them and the exact sweep stops
+# at endgame_exact_depth = 2. The warm start is capped by warm_start_nodes and
+# by warm_start_time_ms, and the time cap is a wall clock even when the call
+# has no time limit, so the default config proves them only on a machine that
+# searches the ~40,000 nodes within 50 ms (splendorgui's WASM: 53-87 ms at
+# 37d7dd6, 33-39 ms at ae88d07). With the clocks off the result is fixed.
+WARM_START_ONLY_MATES = [
+    ("bank:W1U1G0R1K2D2 | visible:L1[3,23,34,25]L2[44,67,40,63]L3[76,72,84,86] | decks:21,14,14 | nobles:[6,2,7] | P0:gems:W3U2G1R3K1D0;bonuses:W1U0G4R3K3;points:11;nobles:[];reserved:[77,57,50];bought:[12,13,16,29,32,39,48,55,56,66,68] | P1:gems:W0U1G3R0K1D3;bonuses:W4U1G3R2K2;points:5;nobles:[];reserved:[51,61,70];bought:[4,14,18,24,27,28,31,35,38,46,54,65] | 0", 152, 39_598),
+    ("bank:W2U2G2R3K2D3 | visible:L1[36,2,35,39]L2[58,65,59,69]L3[85,84,72,70] | decks:25,21,11 | nobles:[6,0,8] | P0:gems:W1U2G1R1K1D1;bonuses:W1U1G1R3K0;points:11;nobles:[];reserved:[62,88];bought:[11,13,25,68,71,77] | P1:gems:W1U0G1R0K1D1;bonuses:W3U1G2R2K3;points:6;nobles:[];reserved:[87,79];bought:[7,10,16,21,28,29,34,38,47,56,61] | 0", 0, 41_929),
+]
+
+
+@pytest.mark.parametrize("spn, action_id, nodes", WARM_START_ONLY_MATES)
+def test_a_mate_of_the_exact_warm_start_is_fixed_with_the_clocks_off(spn, action_id, nodes):
+    result = cs.root_mate_probe(spn_to_game(spn), _node_only_config(max_depth=4))
+    assert (result.proven, result.depth, result.action_id, result.nodes, result.stop_reason) == (
+        True, 3, action_id, nodes, "mate_proven")
+
+
+@pytest.mark.parametrize("spn, action_id, nodes", WARM_START_ONLY_MATES)
+def test_a_cut_warm_start_leaves_that_mate_unproven_not_refuted(spn, action_id, nodes):
+    """What a slow machine sees with the default 50 ms cap, made deterministic by a node cap."""
+    game = spn_to_game(spn)
+    cut = cs.root_mate_probe(game, _node_only_config(max_depth=4, warm_start_nodes=nodes // 2))
+    assert (cut.proven, cut.value_proven, cut.stop_reason) == (
+        False, False, "max_depth_reached_without_proof")
+    exact = cs.root_mate_probe(
+        game, _node_only_config(max_depth=4, warm_start_nodes=nodes // 2, endgame_exact_depth=3))
+    assert (exact.proven, exact.depth, exact.action_id, exact.stop_reason) == (
+        True, 3, action_id, "exact_endgame_mate")
 
 
 # warm_start_time_ms / warm_start_time_seconds = 0 removes only the warm

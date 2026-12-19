@@ -432,6 +432,11 @@ if result.proven:
    （`MateSearchSession.search_anytime` と同じ予算配分。各深さは残り予算を残りの深さ数で割った分を使い、
    その 1/4 までを置換表の温め（`warm_start_nodes`・`warm_start_time_ms` が上限）に使う）。
    `warm_start_time_ms = 0` は温め独自の時間上限を設けないだけで、時間上限があればその 1/4 で打ち切る。
+   **`warm_start_time_ms` は呼び出しの時間上限が 0（上限なし）でも壁時計で効く。** 既定の 50 ms は時間上限を延ばしても
+   変わらないので、厳密な温めでしか出ない深さ 3 以上の証明（blank 意味論の正の証明が届かず、5 の厳密探索は深さ
+   `endgame_exact_depth` まで）は、その深さの温め（約 4 万ノードの例で WASM 33〜87 ms）が 50 ms に収まる環境でだけ出る。
+   収まらなければ `max_depth_reached_without_proof`（不詰みの主張ではない）。時計に依らない結果が要るときは
+   時間上限 0 と `warm_start_time_ms = 0` を両方指定する（`warm_start_nodes` だけが温めの上限になる）。
    下位の探索には 0（無制限）を渡さず、共有の締め切りの残りから正の時間を渡す。
 5. **終盤の厳密探索**: 4 で詰みが出ず「終盤」なら、深さ 1〜`endgame_exact_depth` を攻め方の全手・
    具体的なめくれで調べる（`search_reveal_verified_mate_depths` と同じ）。ノード上限は選んだ予算、
@@ -454,7 +459,7 @@ if result.proven:
 | `warm_start_nodes` / `warm_start_time_ms` | 50,000 / 50 | | |
 | `memory_budget_bytes` | 0（自動。「探索のメモリ予算」） | | |
 
-ノード上限だけで打ち切る条件（時間上限 0）では、新しい `MateSearchSession(jobs=1)` を使った
+ノード上限だけで打ち切る条件（時間上限 0 かつ `warm_start_time_ms = 0`）では、新しい `MateSearchSession(jobs=1)` を使った
 dlsplendor の `RootMateSearch.probe` と、状態・深さ・手・停止理由・ノード数が一致します。
 時間で打ち切る条件では、5 の時間を共有の締め切りの残りにしている分だけ結果が異なり得ます。
 
