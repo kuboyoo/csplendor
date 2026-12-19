@@ -59,9 +59,36 @@
   - FastAPI の Web API（オーナー了承 2026-12-18。どのサービスからも呼ばれていないことを確認済み）
 - 公開契約と資料（`architecture.md` など）を今の実態（V5・3049 行動・316 次元・V3SearchSession）に合わせる。
 
+段 2 の範囲（2026-12-19 実施）:
+
+- **WASM での突き合わせ（消す前）**: サイトの WASM は `-D` を付けずにビルドするので、最適化スイッチがすべて OFF の側で
+  動いていた。そこで、splendorgui の `engine/build.sh` と同じフラグで `csplendor.mjs`（`bindings_web.cpp` と
+  `game_snapshot`・`information_state`・`reveal_verified_solver`・`reveal_solver_components`）を 2 通りにビルドした。
+  `-D` なし（今のサイト）と、既定 ON の 17 個の `-D` 付き。両方を node で同じ仕事にかけ、出力を突き合わせた。
+  - 合法手と状態: 40 局の全局面で、`legalActionsJson`・`legalActionIds`・両視点の `stateJson`・`spn`・終局の情報。
+  - V3 探索: 11 局、248 手。`Search` の begin（木の再利用を含む）・collect・apply・`resultJson`。
+    葉の入力のダイジェストと、root の訪問数・Q・値は float のビットで比べた。
+  - 詰み探索: 16 局面 × 深さ 1〜3 × exact の有無で 96 回。判定・ノード数と統計・主手順・証明 DAG を比べた。
+  - root の詰みの探り: 298 局面。時間の上限を外し、ノード数だけで止めた。
+  - Q のビットと時間の上限なしの探りは、サイトの API では見えない（Q は 6 桁に丸め、探りは時間で止まる）。そのため、
+    `bindings_web.cpp` をそのまま取り込む試験用の glue を足して読んだ。
+
+  結果、693 件すべてが一致した。合わないスイッチはなかったので、すべて消す。同じ仕事を手元の Python 版（ON の側）でも
+  流した。V3 探索は `opponent_redeterminization` が有効な局だけ食い違い、それ以外（合法手・詰み・探り・
+  `opponent_redeterminization` が無効な V3 探索）はすべて一致した。食い違いの原因は `std::shuffle` の実装の違い
+  （libstdc++ と libc++）で、下の混ぜ方の置き換えで直す。
+  `CSPLENDOR_GROUP_TAKE_CANDIDATES` は visible_only solver だけのスイッチで、サイトには入っていない。
+- **最適化スイッチを消し、ON の側だけを残す**（ビット一致層は変わらない）。対象は CMake の 17 個のスイッチと、
+  ON・OFF のビルドで同じコードにするための実行時のフラグ（`*_enabled`）。
+- **診断用のビルドも消す**。対象は `CSPLENDOR_PERF_INSTRUMENTATION`（`perf_counters`）と
+  `CSPLENDOR_VERIFY_INCREMENTAL_HASH`・`VERIFY_REVEAL_SEARCH_STATE`・`VERIFY_SOLVER_ROLLBACK`・
+  `VERIFY_REVEAL_SCORE_ORDER`。理由は、CI・テストのどれも有効にしておらず、正しさは golden・総当たり・native test の
+  oracle 比較で見ているから。`CSPLENDOR_VERIFY_DELTA_UNDO` は `tests/test_domain_undo_record.py` が使うので残す。
+
 使う側への影響:
 
 - 段 0〜2 では、dlsplendor・splendorgui のコードは変わらない。
+- 段 2 の後、サイトの WASM は初めて ON の側のコードで動く。結果は上の突き合わせで同じと確かめた。速さは変わりうる。
 - 学習は `.so` を live import するので、差し替えは反復の境目で行う。
 
 ## 4. 段 0 で直す不具合

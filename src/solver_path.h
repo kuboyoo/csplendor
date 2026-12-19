@@ -1,77 +1,32 @@
 #ifndef CSPLENDOR_SOLVER_PATH_H
 #define CSPLENDOR_SOLVER_PATH_H
 
-#include "perf_counters.h"
-
 #include <cstddef>
 #include <unordered_set>
 #include <vector>
 
 namespace csplendor::solver_internal {
 
-// Keep OFF/ON benchmark builds code-identical so the experiment changes only
-// the selected path container.  The legacy set remains available as a precise
-// oracle and rollback switch.
-#ifdef CSPLENDOR_SOLVER_PATH_STACK
-inline const volatile bool solver_path_stack_enabled = true;
-#else
-inline const volatile bool solver_path_stack_enabled = false;
-#endif
-
-inline void record_solver_path_depth(size_t depth) noexcept {
-  CSPLENDOR_PERF_INC(SolverPathDepthSamples);
-  CSPLENDOR_PERF_ADD(SolverPathDepthSum, depth);
-  CSPLENDOR_PERF_MAX(SolverPathDepthMax, depth);
-  if (depth == 0)
-    CSPLENDOR_PERF_INC(SolverPathDepth0);
-  else if (depth <= 2)
-    CSPLENDOR_PERF_INC(SolverPathDepth1To2);
-  else if (depth <= 4)
-    CSPLENDOR_PERF_INC(SolverPathDepth3To4);
-  else if (depth <= 8)
-    CSPLENDOR_PERF_INC(SolverPathDepth5To8);
-  else
-    CSPLENDOR_PERF_INC(SolverPathDepth9Plus);
-}
-
+// Keys on the current recursion path: a contiguous stack for a bounded depth,
+// a hash set otherwise.
 template <typename Key, typename Hash> class RecursionPath {
 public:
   using key_type = Key;
 
   explicit RecursionPath(size_t reserve_capacity = 32,
                          bool bounded_depth = true)
-      : use_stack_(solver_path_stack_enabled && bounded_depth) {
-    if (use_stack_) {
-      CSPLENDOR_PERF_INC(SolverTemporaryVectorAllocations);
+      : use_stack_(bounded_depth) {
+    if (use_stack_)
       stack_.reserve(reserve_capacity);
-    } else {
-      CSPLENDOR_PERF_INC(SolverTemporarySetAllocations);
-    }
   }
 
   bool contains(const Key &key) const {
-    CSPLENDOR_PERF_INC(SolverPathFinds);
-    record_solver_path_depth(size());
     if (!use_stack_)
       return set_.find(key) != set_.end();
 
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    size_t comparisons = 0;
-#endif
-    for (auto it = stack_.rbegin(); it != stack_.rend(); ++it) {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-      ++comparisons;
-#endif
-      if (*it == key) {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-        CSPLENDOR_PERF_ADD(SolverPathLinearComparisons, comparisons);
-#endif
+    for (auto it = stack_.rbegin(); it != stack_.rend(); ++it)
+      if (*it == key)
         return true;
-      }
-    }
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    CSPLENDOR_PERF_ADD(SolverPathLinearComparisons, comparisons);
-#endif
     return false;
   }
 
@@ -84,7 +39,6 @@ public:
   }
 
   void push(const Key &key) {
-    CSPLENDOR_PERF_INC(SolverPathInserts);
     if (use_stack_)
       stack_.push_back(key);
     else
@@ -92,7 +46,6 @@ public:
   }
 
   void pop(const Key &key) noexcept {
-    CSPLENDOR_PERF_INC(SolverPathErases);
     if (use_stack_)
       stack_.pop_back();
     else

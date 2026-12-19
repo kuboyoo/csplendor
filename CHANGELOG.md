@@ -1,5 +1,24 @@
 # 変更履歴 / Changelog
 
+## 未出荷：最適化スイッチを消す（2026-12-19、第3次計画の段 2）
+
+挙動は変えない（`tests/test_engine_golden.py` のビット一致層は同じ）。移行の手段は用意しない。
+
+- 最適化スイッチを消し、ON の側だけを残した。CMake の `CSPLENDOR_GROUP_TAKE_CANDIDATES`・`RETURN_RANK_SELECTION`・
+  `INCREMENTAL_EXACT_HASH`・`NOBLE_ELIGIBILITY_TABLE`・`SINGLE_PASS_LEGAL_CODES`・`CLOSED_FORM_RETURN_COUNT`・
+  `RETURN_PATTERN_TABLE`・`PACKED_CODE_SINK`・`SOLVER_PATH_STACK`・`CARD_EQUIVALENCE_CLASSES`・`COMPACT_FORCED_ACTIONS`・
+  `COMPACT_SOLVER_REASONS`・`INCREMENTAL_REVEAL_SEARCH_STATE`・`COMPACT_SOLVER_TT_ENTRIES`・`CACHE_REVEAL_SCORES`・
+  `REUSE_SEARCH_SCRATCH`・`SOLVER_NORMAL_ROLLBACK` と、OFF の側のコード、実行時のフラグ（`*_enabled`）、
+  benchmark の manifest の比較軸とそのテストを消した。
+- 診断用のビルドを消した。`CSPLENDOR_PERF_INSTRUMENTATION`（`src/perf_counters.*`・`perf_counters_unit`・benchmark の
+  カウンタと確保回数の計測）と、`CSPLENDOR_VERIFY_INCREMENTAL_HASH`・`VERIFY_REVEAL_SEARCH_STATE`・
+  `VERIFY_SOLVER_ROLLBACK`（`solver_rollback_faults.h`）・`VERIFY_REVEAL_SCORE_ORDER`。CI・テストのどれも有効にして
+  いなかった。`CSPLENDOR_VERIFY_DELTA_UNDO` はテストが使うので残す。
+- splendorgui の WASM は `-D` なしでビルドするので、これまで OFF の側で動いていた。消す前に、サイトと同じフラグの WASM を
+  `-D` なしと既定 ON の `-D` 付きで作り、合法手・状態・V3 探索・詰み探索・root の詰みの探りの 693 件を突き合わせ、
+  すべて一致した（`doc/refactoring_plan_v3.md` 段 2）。
+- 命令数（`scripts/perf_instructions.py`、29e99fa との比較）は 0.985〜0.999 倍。
+
 ## 未出荷：CI に性能の検査を足す（2026-12-18）
 
 GitHub の実行環境では実行時間が 10〜20% ぶれるので、ぶれない量を見る（`doc/performance_ci.md`）。

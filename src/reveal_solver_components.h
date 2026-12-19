@@ -11,17 +11,6 @@
 
 namespace csplendor::solver_internal {
 
-namespace config {
-
-#if defined(CSPLENDOR_INCREMENTAL_REVEAL_SEARCH_STATE) &&                  \
-    defined(CSPLENDOR_INCREMENTAL_EXACT_HASH)
-inline const volatile bool incremental_reveal_search_state_enabled = true;
-#else
-inline const volatile bool incremental_reveal_search_state_enabled = false;
-#endif
-
-} // namespace config
-
 class HiddenOutcomeCatalog {
 public:
   void remember_initial_position(const Game &game) noexcept;
@@ -80,8 +69,6 @@ public:
 
   bool matches_reference(const Board &board,
                          const HiddenOutcomeCatalog &catalog) const noexcept;
-  void verify_or_abort(const Board &board,
-                       const HiddenOutcomeCatalog &catalog) const noexcept;
 
 private:
   static bool canonical_root(const Board &board) noexcept;

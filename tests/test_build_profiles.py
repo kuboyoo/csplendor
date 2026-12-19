@@ -28,8 +28,7 @@ def test_profile_axis_fingerprint_only_ignores_selected_option(tmp_path, axis, k
     b = metadata({**base, key: value})
     assert a['benchmark_build_fingerprint_sha256'] != b['benchmark_build_fingerprint_sha256']
     assert a['profile_axis_fingerprints_sha256'][axis] == b['profile_axis_fingerprints_sha256'][axis]
-    for unsafe in ({'CSPLENDOR_SANITIZER': 'thread'}, {'CMAKE_CXX_FLAGS_RELEASE': '-Ofast'},
-                   {'CSPLENDOR_VERIFY_INCREMENTAL_HASH': 'ON'}):
+    for unsafe in ({'CSPLENDOR_SANITIZER': 'thread'}, {'CMAKE_CXX_FLAGS_RELEASE': '-Ofast'}):
         bad = metadata({**base, key: value, **unsafe})
         assert a['profile_axis_fingerprints_sha256'][axis] != bad['profile_axis_fingerprints_sha256'][axis]
 

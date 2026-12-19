@@ -13,26 +13,6 @@ class ActionEncoderV5;
 
 namespace csplendor::move_generation_detail {
 
-// Keep OFF/ON benchmark builds code-identical so unrelated header-inline hot
-// paths are not moved solely by the experiment axis.
-#ifdef CSPLENDOR_CLOSED_FORM_RETURN_COUNT
-inline const volatile bool closed_form_return_count_enabled = true;
-#else
-inline const volatile bool closed_form_return_count_enabled = false;
-#endif
-
-#ifdef CSPLENDOR_RETURN_PATTERN_TABLE
-inline const volatile bool return_pattern_table_enabled = true;
-#else
-inline const volatile bool return_pattern_table_enabled = false;
-#endif
-
-#ifdef CSPLENDOR_PACKED_CODE_SINK
-inline const volatile bool packed_code_sink_enabled = true;
-#else
-inline const volatile bool packed_code_sink_enabled = false;
-#endif
-
 struct SmallReturnPatternTable {
   std::array<std::array<std::array<uint8_t, 6>, 56>, 4> patterns{};
   std::array<uint8_t, 4> counts{};
@@ -621,8 +601,7 @@ private:
 
     const auto next_gems =
         csplendor::rules::gems_after_token_action(board, action);
-    if (excess <= 3 &&
-        csplendor::move_generation_detail::return_pattern_table_enabled) {
+    if (excess <= 3) {
       const auto &table =
           csplendor::move_generation_detail::SMALL_RETURN_PATTERNS;
       for (uint8_t index = 0; index < table.counts[excess]; ++index) {
@@ -666,8 +645,7 @@ private:
       return std::min<uint16_t>(1, limit);
     const auto next_gems =
         csplendor::rules::gems_after_token_action(board, action);
-    if (excess <= 3 &&
-        csplendor::move_generation_detail::closed_form_return_count_enabled) {
+    if (excess <= 3) {
       return csplendor::move_generation_detail::count_small_token_returns(
           next_gems, excess, limit);
     }

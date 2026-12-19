@@ -5,10 +5,8 @@
 #include "card_data.h"
 #include "fixed_stack.h"
 #include "noble_data.h"
-#include "perf_counters.h"
 #include "player.h"
 #include "portable_rng.h"
-#include "solver_rollback_faults.h"
 #include "types.h"
 #include "zobrist.h"
 #include <algorithm>
@@ -82,10 +80,6 @@ public:
   public:
     explicit RuleMutator(Board &board) noexcept : board_(&board) {
       if constexpr (MaintainExactHash) {
-#ifdef CSPLENDOR_VERIFY_INCREMENTAL_HASH
-        if (!board.hash_valid)
-          std::abort();
-#endif
         hash_ = board.cached_hash;
         zobrist_ = &Zobrist::get_instance();
       }
@@ -350,12 +344,7 @@ public:
       board_->winner = winner;
     }
 
-#ifdef CSPLENDOR_VERIFY_SOLVER_ROLLBACK
-    void commit() { // Verification-only fault injection may throw.
-#else
     void commit() noexcept {
-#endif
-      CSPLENDOR_ROLLBACK_FAULT(BeforeHashCommit);
       if constexpr (MaintainExactHash) {
         board_->cached_hash = hash_;
         board_->hash_valid = true;
@@ -363,23 +352,7 @@ public:
         board_->invalidate_hash();
       }
 
-#ifdef CSPLENDOR_VERIFY_INCREMENTAL_HASH
-      const uint64_t oracle = board_->compute_hash_uncached();
-      const uint64_t cached_before_fallback = board_->cached_hash;
-      const bool valid_before_fallback = board_->hash_valid;
-      const uint64_t maintained =
-          valid_before_fallback ? board_->cached_hash : board_->hash();
-      if (maintained != oracle) {
-        CSPLENDOR_PERF_INC(HashOracleFailures);
-        std::abort();
-      }
-      if (!valid_before_fallback) {
-        board_->cached_hash = cached_before_fallback;
-        board_->hash_valid = false;
-      }
-#endif
       committed_ = true;
-      CSPLENDOR_ROLLBACK_FAULT(AfterHashCommit);
     }
 
   private:
@@ -595,13 +568,10 @@ public:
   }
 
   uint64_t hash() const {
-    CSPLENDOR_PERF_INC(ExactHashCalls);
     if (hash_valid) {
-      CSPLENDOR_PERF_INC(ExactHashCacheHits);
       return cached_hash;
     }
 
-    CSPLENDOR_PERF_INC(ExactHashCacheMisses);
     cached_hash = compute_hash_uncached();
     hash_valid = true;
     return cached_hash;
@@ -618,7 +588,6 @@ public:
   // deck order and the absolute turn lets equivalent reveal histories share
   // a transposition while retaining every field that affects legal play.
   uint64_t compute_set_deck_search_hash() const {
-    CSPLENDOR_PERF_INC(SolverSetDeckHashCalls);
     return compute_hash_impl<false, false>();
   }
 
@@ -766,21 +735,18 @@ private:
 
     // Bank
     for (int i = 0; i < 6; ++i) {
-      CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, 1);
       h ^= exact_bank_salt(z, i, bank[i]);
     }
 
     // Visible cards
     for (int l = 0; l < 3; ++l) {
       for (int s = 0; s < 4; ++s) {
-        CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, 1);
         h ^= exact_visible_salt(z, l, s, visible[l][s]);
       }
     }
 
     // Nobles
     for (size_t slot = 0; slot < nobles.size(); ++slot) {
-      CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, 1);
       h ^= exact_noble_salt(z, slot, nobles[slot]);
     }
 
@@ -789,7 +755,6 @@ private:
       // occupied stack position, rather than only the deck size.
       for (int l = 0; l < 3; ++l) {
         for (size_t s = 0; s < decks[l].size(); ++s) {
-          CSPLENDOR_PERF_INC(ExactDeckCardSaltsVisited);
           h ^= exact_deck_card_salt(z, l, s, decks[l][s]);
         }
       }
@@ -798,20 +763,16 @@ private:
     // Players
     for (int i = 0; i < 2; ++i) {
       const auto &p = players[i];
-      CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, 3);
       h ^= exact_player_points_salt(z, i, p.points);
       h ^= exact_player_reserved_count_salt(z, i, p.reserved_count);
       h ^= exact_player_purchased_count_salt(z, i, p.purchased_count);
       for (int g = 0; g < 6; ++g) {
-        CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, 1);
         h ^= exact_player_gem_salt(z, i, g, p.gems[g]);
       }
       for (int b = 0; b < 5; ++b) {
-        CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, 1);
         h ^= exact_player_bonus_salt(z, i, b, p.bonuses[b]);
       }
       for (int r = 0; r < 3; ++r) {
-        CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, 2);
         h ^= exact_player_reserved_salt(z, i, r, p.reserved[r]);
         h ^=
             exact_player_reserved_hidden_salt(z, i, r, p.reserved_is_hidden[r]);
@@ -819,7 +780,6 @@ private:
     }
 
     // Current player & states
-    CSPLENDOR_PERF_HASH_FIELDS(IncludeDeckOrder, IncludeTurn ? 7 : 6);
     h ^= exact_current_player_salt(z, current_player);
     h ^= exact_repetition_salt(repetition_sum(repetition_keys));
     h ^= exact_waiting_noble_salt(z, waiting_noble, current_player);
@@ -836,15 +796,7 @@ public:
 
   // Compute hash from scratch (for debugging/validation)
   uint64_t recompute_hash() const {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    const bool had_cached_hash = hash_valid;
-    const uint64_t previous_hash = cached_hash;
-#endif
     const uint64_t recomputed = compute_hash_uncached();
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    if (had_cached_hash && previous_hash != recomputed)
-      CSPLENDOR_PERF_INC(HashOracleFailures);
-#endif
     cached_hash = recomputed;
     hash_valid = true;
     return recomputed;
@@ -853,13 +805,11 @@ public:
   // Observable hash - only includes information visible to the observer
   // Used for MCTS determinization to avoid different hashes for same observable state
   uint64_t observable_hash(uint8_t observer) const {
-    CSPLENDOR_PERF_INC(ObservableHashCalls);
     const auto &z = Zobrist::get_instance();
     uint64_t h = 0;
 
     // Bank - always visible
     for (int i = 0; i < 6; ++i) {
-      CSPLENDOR_PERF_INC(ObservableHashFieldsVisited);
       if (bank[i] < 13)
         h ^= z.bank_gems[i][bank[i]];
       else
@@ -869,7 +819,6 @@ public:
     // Visible cards - always visible
     for (int l = 0; l < 3; ++l) {
       for (int s = 0; s < 4; ++s) {
-        CSPLENDOR_PERF_INC(ObservableHashFieldsVisited);
         int card_idx = static_cast<int>(visible[l][s]) + 1;
         if (card_idx >= 0 && card_idx <= CARD_COUNT)
           h ^= z.cards_board[l][s][card_idx];
@@ -878,13 +827,11 @@ public:
 
     // Deck sizes only (not contents) - visible information
     for (int l = 0; l < 3; ++l) {
-      CSPLENDOR_PERF_INC(ObservableHashFieldsVisited);
       h ^= z.deck_sizes[l][decks[l].size()];
     }
 
     // Nobles - always visible
     for (size_t slot = 0; slot < nobles.size(); ++slot) {
-      CSPLENDOR_PERF_INC(ObservableHashFieldsVisited);
       const uint8_t n_id = nobles[slot];
       if (is_valid_noble_id(n_id))
         h ^= z.nobles_on_board[slot][n_id];
@@ -893,7 +840,6 @@ public:
     // Players
     for (int i = 0; i < 2; ++i) {
       const auto &p = players[i];
-      CSPLENDOR_PERF_ADD(ObservableHashFieldsVisited, 3);
       h ^= z.player_points[i][p.points];
       if (p.reserved_count <= MAX_RESERVED)
         h ^= z.player_reserved_count[i][p.reserved_count];
@@ -904,14 +850,12 @@ public:
       else
         h ^= hash_out_of_range_value(0x210 + i, p.purchased_count);
       for (int g = 0; g < 6; ++g) {
-        CSPLENDOR_PERF_INC(ObservableHashFieldsVisited);
         if (p.gems[g] < 13)
           h ^= z.player_gems[i][g][p.gems[g]];
         else
           h ^= hash_out_of_range_value(0x300 + i * 8 + g, p.gems[g]);
       }
       for (int b = 0; b < 5; ++b) {
-        CSPLENDOR_PERF_INC(ObservableHashFieldsVisited);
         if (p.bonuses[b] < 16)
           h ^= z.player_bonuses[i][b][p.bonuses[b]];
         else
@@ -919,7 +863,6 @@ public:
       }
       // Reserved cards - only include if visible to observer
       for (int r = 0; r < 3; ++r) {
-        CSPLENDOR_PERF_ADD(ObservableHashFieldsVisited, 2);
         if (i == observer || !p.reserved_is_hidden[r]) {
           // Observer can see their own reserved cards
           int card_idx = static_cast<int>(p.reserved[r]) + 1;
@@ -945,7 +888,6 @@ public:
     }
 
     // Current player & states
-    CSPLENDOR_PERF_ADD(ObservableHashFieldsVisited, 7);
     if (current_player < NUM_PLAYERS)
       h ^= z.current_player[current_player];
     // The window is public and decides a draw, so it separates positions.

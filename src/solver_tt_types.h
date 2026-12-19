@@ -2,7 +2,6 @@
 #define CSPLENDOR_SOLVER_TT_TYPES_H
 
 #include "card_data.h"
-#include "perf_counters.h"
 #include "solver_flat_table.h"
 #include "solver_types.h"
 #include <cassert>
@@ -103,7 +102,6 @@ public:
             solver_tt_detail::reveal_metadata(core, reserved0, reserved1)) {}
 
   bool operator==(const RevealStateKey &other) const noexcept {
-    CSPLENDOR_PERF_TT_KEY_COMPARISON();
     return board_hash_ == other.board_hash_ &&
            unseen_low_ == other.unseen_low_ &&
            unseen_high_ == other.unseen_high_ &&
@@ -196,7 +194,6 @@ public:
   }
 
   bool operator==(const RevealExactStateKey &other) const noexcept {
-    CSPLENDOR_PERF_TT_KEY_COMPARISON();
     return board_hash_ == other.board_hash_ &&
            unseen_low_ == other.unseen_low_ &&
            unseen_high_ == other.unseen_high_ && metadata_ == other.metadata_;
@@ -379,17 +376,12 @@ struct VisibleStateKey {
   StateKeyCore core;
 
   bool operator==(const VisibleStateKey &other) const noexcept {
-    CSPLENDOR_PERF_TT_KEY_COMPARISON();
     return core == other.core;
   }
 };
 
 struct VisibleStateKeyHash {
-  size_t operator()(const VisibleStateKey &key) const
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
-      noexcept
-#endif
-  {
+  size_t operator()(const VisibleStateKey &key) const noexcept {
     return std::hash<uint64_t>{}(
         key.core.board_hash ^
         (key.core.metadata_bits() * 0x9e3779b97f4a7c15ULL));
@@ -406,11 +398,7 @@ struct VisibleDepthStateKey {
 };
 
 struct VisibleDepthStateKeyHash {
-  size_t operator()(const VisibleDepthStateKey &key) const
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
-      noexcept
-#endif
-  {
+  size_t operator()(const VisibleDepthStateKey &key) const noexcept {
     return VisibleStateKeyHash{}(key.state) ^
            (std::hash<int>{}(key.depth) * 0x9e3779b9U);
   }
@@ -423,12 +411,6 @@ enum class VisibleEntryReason : uint8_t {
   AllResponsesLose,
 };
 
-#ifdef CSPLENDOR_COMPACT_SOLVER_REASONS
-using VisibleEntryReasonStorage = VisibleEntryReason;
-#else
-using VisibleEntryReasonStorage = std::string;
-#endif
-
 enum class VisibleBound : uint8_t { EXACT, LOWER, UPPER };
 
 class VisibleMemoEntry {
@@ -436,25 +418,18 @@ public:
   using Bound = VisibleBound;
 
   VisibleMemoEntry() = default;
-  VisibleMemoEntry(int score, Bound bound, VisibleEntryReasonStorage reason,
+  VisibleMemoEntry(int score, Bound bound, VisibleEntryReason reason,
                    uint64_t action_code, bool has_action, size_t action_count)
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
       : action_code_(action_code),
         action_count_(solver_tt_detail::checked_u16_action_count(action_count)),
         score_(solver_tt_detail::checked_visible_score(score)), bound_(bound),
-        reason_(std::move(reason)), has_action_(has_action) {}
-#else
-      : score_(score), bound_(bound), reason_(std::move(reason)),
-        action_code_(action_code), has_action_(has_action),
-        action_count_(action_count) {
-  }
-#endif
+        reason_(reason), has_action_(has_action) {}
 
   int score() const noexcept {
     return static_cast<int>(score_);
   }
   Bound bound() const noexcept { return bound_; }
-  const VisibleEntryReasonStorage &reason() const noexcept { return reason_; }
+  const VisibleEntryReason &reason() const noexcept { return reason_; }
   uint64_t action_code() const noexcept { return action_code_; }
   bool has_action() const noexcept { return has_action_; }
   size_t action_count() const noexcept {
@@ -462,21 +437,12 @@ public:
   }
 
 private:
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
   uint64_t action_code_ = 0;
   uint16_t action_count_ = 0;
   int8_t score_ = 0;
   Bound bound_ = Bound::EXACT;
-  VisibleEntryReasonStorage reason_{};
+  VisibleEntryReason reason_{};
   bool has_action_ = false;
-#else
-  int score_ = 0;
-  Bound bound_ = Bound::EXACT;
-  VisibleEntryReasonStorage reason_{};
-  uint64_t action_code_ = 0;
-  bool has_action_ = false;
-  size_t action_count_ = 0;
-#endif
 };
 
 class VisibleForceEntry {
@@ -484,47 +450,26 @@ public:
   VisibleForceEntry() = default;
   VisibleForceEntry(ForceStatus status, uint64_t action_code, bool has_action,
                     size_t action_count)
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
       : action_code_(action_code),
         action_count_(solver_tt_detail::checked_u16_action_count(action_count)),
         flags_(solver_tt_detail::entry_flags(status, has_action, true)) {}
-#else
-      : status_(status), action_code_(action_code), has_action_(has_action),
-        action_count_(action_count) {
-  }
-#endif
 
   ForceStatus status() const noexcept {
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
     return static_cast<ForceStatus>(flags_ & 0x3U);
-#else
-    return status_;
-#endif
   }
   uint64_t action_code() const noexcept { return action_code_; }
   bool has_action() const noexcept {
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
     return (flags_ & (1U << 2)) != 0;
-#else
-    return has_action_;
-#endif
   }
   size_t action_count() const noexcept {
     return static_cast<size_t>(action_count_);
   }
 
 private:
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
   uint64_t action_code_ = 0;
   uint16_t action_count_ = 0;
   uint8_t flags_ =
       solver_tt_detail::entry_flags(ForceStatus::UNKNOWN, false, true);
-#else
-  ForceStatus status_ = ForceStatus::UNKNOWN;
-  uint64_t action_code_ = 0;
-  bool has_action_ = false;
-  size_t action_count_ = 0;
-#endif
 };
 
 struct VisibleForceBounds {

@@ -12,12 +12,6 @@
 
 namespace csplendor::solver_internal {
 
-#ifdef CSPLENDOR_COMPACT_FORCED_ACTIONS
-inline const volatile bool compact_forced_actions_enabled = true;
-#else
-inline const volatile bool compact_forced_actions_enabled = false;
-#endif
-
 template <typename Value, size_t Capacity, typename Less>
 void insert_bounded_best(std::array<Value, Capacity> &values, size_t &size,
                          Value candidate, Less less) {

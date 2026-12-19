@@ -476,19 +476,8 @@ def test_manifest_allowlists_cache_and_compares_build_and_smt_metadata(tmp_path)
         "CMAKE_BUILD_TYPE:STRING=Release\n"
         "CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/c++\n"
         "CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG -DPRIVATE_VALUE=hidden\n"
-        "CSPLENDOR_CARD_EQUIVALENCE_CLASSES:BOOL=OFF\n"
-        "CSPLENDOR_COMPACT_FORCED_ACTIONS:BOOL=OFF\n"
-        "CSPLENDOR_COMPACT_SOLVER_REASONS:BOOL=OFF\n"
-        "CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES:BOOL=OFF\n"
         "CSPLENDOR_CPU_TARGET:STRING=portable\n"
-        "CSPLENDOR_CLOSED_FORM_RETURN_COUNT:BOOL=OFF\n"
-        "CSPLENDOR_INCREMENTAL_EXACT_HASH:BOOL=OFF\n"
-        "CSPLENDOR_NOBLE_ELIGIBILITY_TABLE:BOOL=OFF\n"
-        "CSPLENDOR_PACKED_CODE_SINK:BOOL=OFF\n"
-        "CSPLENDOR_RETURN_PATTERN_TABLE:BOOL=OFF\n"
-        "CSPLENDOR_SINGLE_PASS_LEGAL_CODES:BOOL=OFF\n"
-        "CSPLENDOR_SOLVER_PATH_STACK:BOOL=OFF\n"
-        "CSPLENDOR_VERIFY_INCREMENTAL_HASH:BOOL=OFF\n"
+        "CSPLENDOR_SANITIZER:STRING=none\n"
         "UNRELATED_API_TOKEN:STRING=do-not-read-or-emit\n",
         encoding="utf-8",
     )
@@ -498,26 +487,7 @@ def test_manifest_allowlists_cache_and_compares_build_and_smt_metadata(tmp_path)
     assert "UNRELATED_API_TOKEN" not in rendered
     assert "do-not-read-or-emit" not in rendered
     assert "PRIVATE_VALUE" not in rendered
-    assert (
-        metadata["allowlisted_entries"]["CSPLENDOR_INCREMENTAL_EXACT_HASH"]
-        == "OFF"
-    )
-    assert (
-        metadata["allowlisted_entries"]["CSPLENDOR_NOBLE_ELIGIBILITY_TABLE"]
-        == "OFF"
-    )
-    assert metadata["allowlisted_entries"]["CSPLENDOR_VERIFY_INCREMENTAL_HASH"] == "OFF"
-    assert metadata["allowlisted_entries"]["CSPLENDOR_SOLVER_PATH_STACK"] == "OFF"
-    assert (
-        metadata["allowlisted_entries"]["CSPLENDOR_CARD_EQUIVALENCE_CLASSES"]
-        == "OFF"
-    )
-    assert metadata["allowlisted_entries"]["CSPLENDOR_COMPACT_FORCED_ACTIONS"] == "OFF"
-    assert metadata["allowlisted_entries"]["CSPLENDOR_COMPACT_SOLVER_REASONS"] == "OFF"
-    assert (
-        metadata["allowlisted_entries"]["CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES"]
-        == "OFF"
-    )
+    assert metadata["allowlisted_entries"]["CSPLENDOR_CPU_TARGET"] == "portable"
     assert (
         metadata["allowlisted_entries"]["CMAKE_CXX_FLAGS_RELEASE"][
             "redacted_token_count"
@@ -525,279 +495,17 @@ def test_manifest_allowlists_cache_and_compares_build_and_smt_metadata(tmp_path)
         == 1
     )
 
-    candidate_cache = tmp_path / "candidate-CMakeCache.txt"
-    candidate_cache.write_text(
+    sanitized_cache = tmp_path / "sanitized-CMakeCache.txt"
+    sanitized_cache.write_text(
         cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_INCREMENTAL_EXACT_HASH:BOOL=OFF",
-            "CSPLENDOR_INCREMENTAL_EXACT_HASH:BOOL=ON",
+            "CSPLENDOR_SANITIZER:STRING=none",
+            "CSPLENDOR_SANITIZER:STRING=thread",
         ),
         encoding="utf-8",
     )
-    candidate_metadata, _ = manifest_tool._cmake_build_metadata(candidate_cache)
+    sanitized_metadata, _ = manifest_tool._cmake_build_metadata(sanitized_cache)
     assert (
-        candidate_metadata["allowlisted_entries"]["CSPLENDOR_INCREMENTAL_EXACT_HASH"]
-        == "ON"
-    )
-    assert (
-        candidate_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    noble_cache = tmp_path / "noble-CMakeCache.txt"
-    noble_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_NOBLE_ELIGIBILITY_TABLE:BOOL=OFF",
-            "CSPLENDOR_NOBLE_ELIGIBILITY_TABLE:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    noble_metadata, _ = manifest_tool._cmake_build_metadata(noble_cache)
-    assert (
-        noble_metadata["allowlisted_entries"]["CSPLENDOR_NOBLE_ELIGIBILITY_TABLE"]
-        == "ON"
-    )
-    assert (
-        noble_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    legal_codes_cache = tmp_path / "legal-codes-CMakeCache.txt"
-    legal_codes_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_SINGLE_PASS_LEGAL_CODES:BOOL=OFF",
-            "CSPLENDOR_SINGLE_PASS_LEGAL_CODES:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    legal_codes_metadata, _ = manifest_tool._cmake_build_metadata(
-        legal_codes_cache
-    )
-    assert (
-        legal_codes_metadata["allowlisted_entries"][
-            "CSPLENDOR_SINGLE_PASS_LEGAL_CODES"
-        ]
-        == "ON"
-    )
-    assert (
-        legal_codes_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    return_count_cache = tmp_path / "return-count-CMakeCache.txt"
-    return_count_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_CLOSED_FORM_RETURN_COUNT:BOOL=OFF",
-            "CSPLENDOR_CLOSED_FORM_RETURN_COUNT:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    return_count_metadata, _ = manifest_tool._cmake_build_metadata(
-        return_count_cache
-    )
-    assert (
-        return_count_metadata["allowlisted_entries"][
-            "CSPLENDOR_CLOSED_FORM_RETURN_COUNT"
-        ]
-        == "ON"
-    )
-    assert (
-        return_count_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    return_pattern_cache = tmp_path / "return-pattern-CMakeCache.txt"
-    return_pattern_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_RETURN_PATTERN_TABLE:BOOL=OFF",
-            "CSPLENDOR_RETURN_PATTERN_TABLE:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    return_pattern_metadata, _ = manifest_tool._cmake_build_metadata(
-        return_pattern_cache
-    )
-    assert (
-        return_pattern_metadata["allowlisted_entries"][
-            "CSPLENDOR_RETURN_PATTERN_TABLE"
-        ]
-        == "ON"
-    )
-    assert (
-        return_pattern_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    packed_code_cache = tmp_path / "packed-code-CMakeCache.txt"
-    packed_code_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_PACKED_CODE_SINK:BOOL=OFF",
-            "CSPLENDOR_PACKED_CODE_SINK:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    packed_code_metadata, _ = manifest_tool._cmake_build_metadata(
-        packed_code_cache
-    )
-    assert (
-        packed_code_metadata["allowlisted_entries"][
-            "CSPLENDOR_PACKED_CODE_SINK"
-        ]
-        == "ON"
-    )
-    assert (
-        packed_code_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    solver_path_cache = tmp_path / "solver-path-CMakeCache.txt"
-    solver_path_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_SOLVER_PATH_STACK:BOOL=OFF",
-            "CSPLENDOR_SOLVER_PATH_STACK:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    solver_path_metadata, _ = manifest_tool._cmake_build_metadata(
-        solver_path_cache
-    )
-    assert (
-        solver_path_metadata["allowlisted_entries"][
-            "CSPLENDOR_SOLVER_PATH_STACK"
-        ]
-        == "ON"
-    )
-    assert (
-        solver_path_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    card_classes_cache = tmp_path / "card-classes-CMakeCache.txt"
-    card_classes_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_CARD_EQUIVALENCE_CLASSES:BOOL=OFF",
-            "CSPLENDOR_CARD_EQUIVALENCE_CLASSES:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    card_classes_metadata, _ = manifest_tool._cmake_build_metadata(
-        card_classes_cache
-    )
-    assert (
-        card_classes_metadata["allowlisted_entries"][
-            "CSPLENDOR_CARD_EQUIVALENCE_CLASSES"
-        ]
-        == "ON"
-    )
-    assert (
-        card_classes_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    compact_actions_cache = tmp_path / "compact-actions-CMakeCache.txt"
-    compact_actions_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_COMPACT_FORCED_ACTIONS:BOOL=OFF",
-            "CSPLENDOR_COMPACT_FORCED_ACTIONS:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    compact_actions_metadata, _ = manifest_tool._cmake_build_metadata(
-        compact_actions_cache
-    )
-    assert (
-        compact_actions_metadata["allowlisted_entries"][
-            "CSPLENDOR_COMPACT_FORCED_ACTIONS"
-        ]
-        == "ON"
-    )
-    assert (
-        compact_actions_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    compact_reasons_cache = tmp_path / "compact-reasons-CMakeCache.txt"
-    compact_reasons_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_COMPACT_SOLVER_REASONS:BOOL=OFF",
-            "CSPLENDOR_COMPACT_SOLVER_REASONS:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    compact_reasons_metadata, _ = manifest_tool._cmake_build_metadata(
-        compact_reasons_cache
-    )
-    assert (
-        compact_reasons_metadata["allowlisted_entries"][
-            "CSPLENDOR_COMPACT_SOLVER_REASONS"
-        ]
-        == "ON"
-    )
-    assert (
-        compact_reasons_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    compact_tt_cache = tmp_path / "compact-tt-CMakeCache.txt"
-    compact_tt_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES:BOOL=OFF",
-            "CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    compact_tt_metadata, _ = manifest_tool._cmake_build_metadata(compact_tt_cache)
-    assert (
-        compact_tt_metadata["allowlisted_entries"][
-            "CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES"
-        ]
-        == "ON"
-    )
-    assert (
-        compact_tt_metadata["allowlisted_fingerprint_sha256"]
-        != metadata["allowlisted_fingerprint_sha256"]
-    )
-    assert (
-        compact_tt_metadata["benchmark_build_fingerprint_sha256"]
-        == metadata["benchmark_build_fingerprint_sha256"]
-    )
-
-    for option in (
-        "CSPLENDOR_CACHE_REVEAL_SCORES",
-        "CSPLENDOR_REUSE_SEARCH_SCRATCH",
-        "CSPLENDOR_SOLVER_NORMAL_ROLLBACK",
-        "CSPLENDOR_GROUP_TAKE_CANDIDATES",
-        "CSPLENDOR_RETURN_RANK_SELECTION",
-        "CSPLENDOR_VERIFY_SOLVER_ROLLBACK",
-        "CSPLENDOR_VERIFY_REVEAL_SCORE_ORDER",
-    ):
-        option_cache = tmp_path / f"{option}-CMakeCache.txt"
-        option_cache.write_text(
-            cache.read_text(encoding="utf-8") + f"{option}:BOOL=ON\n",
-            encoding="utf-8",
-        )
-        option_metadata, _ = manifest_tool._cmake_build_metadata(option_cache)
-        assert option_metadata["allowlisted_entries"][option] == "ON"
-        assert (
-            option_metadata["allowlisted_fingerprint_sha256"]
-            != metadata["allowlisted_fingerprint_sha256"]
-        )
-        same_build = (
-            option_metadata["benchmark_build_fingerprint_sha256"]
-            == metadata["benchmark_build_fingerprint_sha256"]
-        )
-        assert same_build == (not option.startswith("CSPLENDOR_VERIFY_"))
-
-    verify_cache = tmp_path / "verify-CMakeCache.txt"
-    verify_cache.write_text(
-        cache.read_text(encoding="utf-8").replace(
-            "CSPLENDOR_VERIFY_INCREMENTAL_HASH:BOOL=OFF",
-            "CSPLENDOR_VERIFY_INCREMENTAL_HASH:BOOL=ON",
-        ),
-        encoding="utf-8",
-    )
-    verify_metadata, _ = manifest_tool._cmake_build_metadata(verify_cache)
-    assert (
-        verify_metadata["benchmark_build_fingerprint_sha256"]
+        sanitized_metadata["benchmark_build_fingerprint_sha256"]
         != metadata["benchmark_build_fingerprint_sha256"]
     )
 

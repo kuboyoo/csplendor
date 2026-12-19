@@ -49,35 +49,30 @@ public:
 
   // Current-state copy for search. Action and undo journals are excluded.
   Game clone_light() const {
-    CSPLENDOR_PERF_INC(CloneLightCalls);
     return copy_current_state();
   }
 
   // Shuffled clone for MCTS determinization - randomizes hidden information
   // from the perspective of observer_player to combat "clairvoyance"
   Game shuffled_clone(uint8_t observer_player, uint64_t seed) const {
-    CSPLENDOR_PERF_INC(DeterminizationCloneCalls);
     Game g = copy_current_state();
     g.board.randomize_hidden_information(observer_player, seed);
     return g;
   }
 
   Game decks_shuffled_clone(uint8_t observer_player, uint64_t seed) const {
-    CSPLENDOR_PERF_INC(DeterminizationCloneCalls);
     Game g = copy_current_state();
     g.board.randomize_decks_only(observer_player, seed);
     return g;
   }
 
   Game partial_oracle_clone(uint8_t observer_player, uint64_t seed) const {
-    CSPLENDOR_PERF_INC(DeterminizationCloneCalls);
     Game g = copy_current_state();
     g.board.randomize_partial_oracle(observer_player, seed, hidden_reserve_oracle_prob);
     return g;
   }
 
   Game shuffled_clone_portable(uint8_t observer_player, uint64_t seed) const {
-    CSPLENDOR_PERF_INC(DeterminizationCloneCalls);
     Game g = copy_current_state();
     g.board.randomize_hidden_information_portable(observer_player, seed);
     return g;
@@ -100,7 +95,6 @@ public:
   }
 
   std::vector<uint64_t> legal_action_codes() const {
-#ifdef CSPLENDOR_SINGLE_PASS_LEGAL_CODES
     std::array<uint64_t, MAX_MOVES> scratch;
     uint16_t count = 0;
     if (use_packed_code_sink()) {
@@ -118,69 +112,12 @@ public:
     };
     MoveGenerator::consume_all_capped(board, simple_payment_mode, sink);
     return std::vector<uint64_t>(scratch.begin(), scratch.begin() + count);
-#else
-    std::vector<uint64_t> codes;
-    codes.reserve(MoveGenerator::count_all_fixed(board, simple_payment_mode));
-    if (use_packed_code_sink()) {
-      auto code_sink = [&codes](uint64_t code) {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-        const size_t capacity = codes.capacity();
-#endif
-        codes.push_back(code);
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-        if (codes.capacity() != capacity)
-          CSPLENDOR_PERF_INC(ActionVectorReallocations);
-#endif
-        return true;
-      };
-      MoveGenerator::consume_all_codes_capped(board, simple_payment_mode,
-                                              code_sink);
-      return codes;
-    }
-    auto sink = [&codes](const Action &action) {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-      const size_t capacity = codes.capacity();
-#endif
-      codes.push_back(action.pack());
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-      if (codes.capacity() != capacity)
-        CSPLENDOR_PERF_INC(ActionVectorReallocations);
-#endif
-      return true;
-    };
-    MoveGenerator::consume_all_capped(board, simple_payment_mode, sink);
-    return codes;
-#endif
   }
 
   uint64_t legal_action_code_at(uint16_t index) const {
-#ifdef CSPLENDOR_RETURN_RANK_SELECTION
     Action selected;
     return MoveGenerator::select_all_capped(board, simple_payment_mode, index, selected)
                ? selected.pack() : 0;
-#else
-    uint16_t current = 0;
-    uint64_t code = 0;
-    if (use_packed_code_sink()) {
-      auto code_sink = [&current, &code, index](uint64_t candidate) {
-        if (current++ != index)
-          return true;
-        code = candidate;
-        return false;
-      };
-      MoveGenerator::consume_all_codes_capped(board, simple_payment_mode,
-                                              code_sink);
-      return code;
-    }
-    auto sink = [&current, &code, index](const Action &action) {
-      if (current++ != index)
-        return true;
-      code = action.pack();
-      return false;
-    };
-    MoveGenerator::consume_all_capped(board, simple_payment_mode, sink);
-    return code;
-#endif
   }
 
   bool apply_action_code(uint64_t code, bool record_history = true) {
@@ -192,26 +129,9 @@ public:
   }
 
   bool apply_legal_action_index(uint16_t index, bool record_history = false) {
-#ifdef CSPLENDOR_RETURN_RANK_SELECTION
     Action selected;
     return MoveGenerator::select_all_capped(board, simple_payment_mode, index, selected) &&
            apply_trusted(selected, record_history);
-#else
-    uint16_t current = 0;
-    Action selected;
-    bool found = false;
-    auto sink = [&current, &selected, &found, index](const Action &action) {
-      if (current++ != index)
-        return true;
-      selected = action;
-      found = true;
-      return false;
-    };
-    MoveGenerator::consume_all_capped(board, simple_payment_mode, sink);
-    if (!found)
-      return false;
-    return apply_trusted(selected, record_history);
-#endif
   }
 
   bool apply_random_action(uint64_t random_value, bool record_history = false) {
@@ -220,22 +140,7 @@ public:
       return false;
 
     uint16_t target = static_cast<uint16_t>(random_value % count);
-#ifdef CSPLENDOR_RETURN_RANK_SELECTION
     return apply_legal_action_index(target, record_history);
-#else
-    uint16_t current = 0;
-    Action selected;
-    bool found = false;
-    auto sink = [&current, &selected, &found, target](const Action &action) {
-      if (current++ != target)
-        return true;
-      selected = action;
-      found = true;
-      return false;
-    };
-    MoveGenerator::consume_all_capped(board, simple_payment_mode, sink);
-    return found && apply_trusted(selected, record_history);
-#endif
   }
 
   bool requires_forced_pass() const {
@@ -290,8 +195,7 @@ private:
   explicit Game(NoInit) {}
 
   bool use_packed_code_sink() const noexcept {
-    if (!csplendor::move_generation_detail::packed_code_sink_enabled ||
-        board.current_player >= Board::NUM_PLAYERS)
+    if (board.current_player >= Board::NUM_PLAYERS)
       return false;
 
     // Saturated reserve slots remove up to fifteen cheap base actions and are
@@ -304,7 +208,6 @@ private:
 
   Game copy_current_state() const {
     Game copy(NoInit{});
-    CSPLENDOR_PERF_INC(BoardSnapshotCopies);
     copy.board = board;
     copy.simple_payment_mode = simple_payment_mode;
     copy.blank_refill_mode = blank_refill_mode;
@@ -313,10 +216,8 @@ private:
   }
 
   bool apply_unchecked(const Action &action, bool record_history) {
-#ifdef CSPLENDOR_INCREMENTAL_EXACT_HASH
     if (board.hash_valid)
       return apply_unchecked_with_mutator<true>(action, record_history);
-#endif
     return apply_unchecked_with_mutator<false>(action, record_history);
   }
 
@@ -324,7 +225,6 @@ private:
   bool apply_unchecked_with_mutator(const Action &action, bool record_history) {
     std::optional<Board> previous;
     if (record_history) {
-      CSPLENDOR_PERF_INC(BoardSnapshotCopies);
       previous.emplace(board);
     }
 #ifdef CSPLENDOR_VERIFY_DELTA_UNDO
@@ -344,7 +244,6 @@ private:
     const uint64_t previous_key =
         token_decision ? board.repetition_position_key() : 0;
     if (action.type == PASS) {
-      CSPLENDOR_PERF_INC(BoardSnapshotCopies);
       Board next = board;
       Board::RuleMutator<MaintainExactHash> mutation(next);
       const bool final_round_before = next.final_round;
@@ -641,7 +540,6 @@ private:
     }
 
     csplendor::detail::grant_reserve_gold(board, mutation);
-    CSPLENDOR_ROLLBACK_FAULT(SourceRemoval);
     return true;
   }
 
@@ -653,7 +551,6 @@ private:
 
     const uint8_t card_id = mutation.pop_deck(a.deck_level);
     csplendor::detail::reserve_card_unchecked(board, mutation, card_id, true);
-    CSPLENDOR_ROLLBACK_FAULT(SourceRemoval);
     csplendor::detail::grant_reserve_gold(board, mutation);
     apply_gem_return(a, mutation);
     return true;
@@ -711,7 +608,6 @@ private:
         mutation.set_visible(visible_level, visible_slot, -1);
       }
     }
-    CSPLENDOR_ROLLBACK_FAULT(SourceRemoval);
     return true;
   }
 

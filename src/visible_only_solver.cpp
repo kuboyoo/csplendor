@@ -1,6 +1,5 @@
 #include "visible_only_solver.h"
 #include "action.h"
-#include "perf_counters.h"
 #include "solver_action_filter.h"
 #include "solver_memory_budget.h"
 #include "solver_path.h"
@@ -44,10 +43,8 @@ public:
     for (int level = 0; level < 3; ++level)
       game.board.decks[level].clear();
     root_ = game.clone_light();
-#ifdef CSPLENDOR_SOLVER_NORMAL_ROLLBACK
     compact_rollback_ = csplendor::state::validate_invariants(
         game.board, csplendor::state::Profile::Editor).ok();
-#endif
 
     VisibleOnlySearchResult result;
     result.simple_payment_mode = game.simple_payment_mode;
@@ -75,14 +72,10 @@ public:
       StatePath path(path_reserve_capacity(known_cards), false);
       result.winner =
           winner_from_score(minimax(game, path, known_cards, -2, 2));
-      CSPLENDOR_PERF_TT_PROBE_SCOPE(root_memo_probe);
       auto it = memo_.find(state_key(game));
-      CSPLENDOR_PERF_TT_PROBE_FINISH(root_memo_probe);
-      if (it != memo_.end())
-        CSPLENDOR_PERF_INC(SolverTtHits);
       result.winner_reason = it == memo_.end()
                                  ? terminal_reason(game)
-                                 : materialize_reason(it->second.reason());
+                                 : reason_text(it->second.reason());
       result.line = principal_line();
     } catch (const SearchLimitExceeded &exc) {
       result.winner = -1;
@@ -100,8 +93,6 @@ private:
   using StateKey = csplendor::solver_internal::VisibleStateKey;
   using StateKeyHash = csplendor::solver_internal::VisibleStateKeyHash;
   using EntryReason = csplendor::solver_internal::VisibleEntryReason;
-  using EntryReasonStorage =
-      csplendor::solver_internal::VisibleEntryReasonStorage;
   using Entry = csplendor::solver_internal::VisibleMemoEntry;
   using DepthStateKey = csplendor::solver_internal::VisibleDepthStateKey;
   using DepthStateKeyHash =
@@ -163,30 +154,21 @@ private:
       return ForceStatus::REFUTED;
 
     const DepthStateKey key{state_key(game), depth};
-    CSPLENDOR_PERF_TT_PROBE_SCOPE(forced_memo_probe);
     auto memo_it = forced_memo_.find(key);
-    CSPLENDOR_PERF_TT_PROBE_FINISH(forced_memo_probe);
     if (memo_it != forced_memo_.end()) {
-      CSPLENDOR_PERF_INC(SolverTtHits);
       ++stats_.memo_hits;
       return memo_it->second.status();
     }
-    CSPLENDOR_PERF_TT_PROBE_SCOPE(forced_bounds_probe);
     auto bounds_it = forced_bounds_.find(key.state);
-    CSPLENDOR_PERF_TT_PROBE_FINISH(forced_bounds_probe);
     if (bounds_it != forced_bounds_.end()) {
       const ForceBounds &bounds = bounds_it->second;
       if (bounds.min_proven_depth <= depth) {
-        CSPLENDOR_PERF_INC(SolverTtHits);
         ++stats_.memo_hits;
-        CSPLENDOR_PERF_INC(SolverTtStores);
         memo_slot(forced_memo_, key) = bounds.proven;
         return ForceStatus::PROVEN;
       }
       if (bounds.max_refuted_depth >= depth) {
-        CSPLENDOR_PERF_INC(SolverTtHits);
         ++stats_.memo_hits;
-        CSPLENDOR_PERF_INC(SolverTtStores);
         memo_slot(forced_memo_, key) = bounds.refuted;
         return ForceStatus::REFUTED;
       }
@@ -204,7 +186,6 @@ private:
       return ForceStatus::REFUTED;
     }
 
-    CSPLENDOR_PERF_INC(SolverTemporaryVectorAllocations);
     std::vector<OrderedAction> actions = representative_actions(game);
     if (last_move)
       csplendor::solver_internal::keep_winning_last_moves(game.board, actions);
@@ -262,9 +243,7 @@ private:
   }
 
   void store_force_entry(const DepthStateKey &key, const ForceEntry &entry) {
-    CSPLENDOR_PERF_INC(SolverTtStores);
     memo_slot(forced_memo_, key) = entry;
-    CSPLENDOR_PERF_INC(SolverTtStores);
     ForceBounds &bounds = memo_slot(forced_bounds_, key.state);
     if (entry.status() == ForceStatus::PROVEN &&
         key.depth < bounds.min_proven_depth) {
@@ -292,11 +271,8 @@ private:
     }
 
     const StateKey key = state_key(game);
-    CSPLENDOR_PERF_TT_PROBE_SCOPE(memo_probe);
     auto memo_it = memo_.find(key);
-    CSPLENDOR_PERF_TT_PROBE_FINISH(memo_probe);
     if (memo_it != memo_.end()) {
-      CSPLENDOR_PERF_INC(SolverTtHits);
       ++stats_.memo_hits;
       if (memo_it->second.bound() == Entry::Bound::EXACT)
         return memo_it->second.score();
@@ -312,7 +288,6 @@ private:
       return score_from_winner(adjudicate_by_score(game));
     }
 
-    CSPLENDOR_PERF_INC(SolverTemporaryVectorAllocations);
     std::vector<OrderedAction> actions = representative_actions(game);
     stats_.legal_moves += actions.size();
     if (actions.empty()) {
@@ -320,11 +295,10 @@ private:
       const int score = score_from_winner(adjudicate_by_score(game));
       memo_slot(memo_, key) = Entry{score,
                          Entry::Bound::EXACT,
-                         store_reason(EntryReason::NoVisibleAction),
+                         EntryReason::NoVisibleAction,
                          0,
                          false,
                          0};
-      CSPLENDOR_PERF_INC(SolverTtStores);
       return score;
     }
 
@@ -367,17 +341,13 @@ private:
     memo_slot(memo_, key) = Entry{
         best_score,  bound,           score_reason(best_score, current_player),
         best_action, has_best_action, actions.size()};
-    CSPLENDOR_PERF_INC(SolverTtStores);
     return best_score;
   }
 
   std::vector<OrderedAction> representative_actions(Game &game) {
-    CSPLENDOR_PERF_INC(SolverTemporaryVectorAllocations);
     std::unordered_map<StateKey, OrderedAction, StateKeyHash> representatives;
     auto codes = game.legal_action_codes();
-#ifdef CSPLENDOR_GROUP_TAKE_CANDIDATES
     codes = csplendor::solver_internal::group_take_candidates(game, std::move(codes));
-#endif
     for (uint64_t code : codes) {
       const Action action = Action::unpack(code);
       if (action.type == RESERVE_DECK)
@@ -405,56 +375,11 @@ private:
   static std::vector<OrderedAction>
   forced_attacker_actions(const Game &game,
                           const std::vector<OrderedAction> &actions) {
-    if (csplendor::solver_internal::compact_forced_actions_enabled) {
-      return csplendor::solver_internal::compact_forced_attacker_actions<
-          ATTACKER_TAKE_LIMIT, ATTACKER_RESERVE_LIMIT>(
-          actions, [&](const Action &action) {
-            return attacker_take_score(game, action);
-          });
-    }
-
-    std::vector<OrderedAction> purchases;
-    std::vector<std::pair<int, OrderedAction>> takes;
-    std::vector<OrderedAction> reserves;
-    std::vector<OrderedAction> passthrough;
-    for (const OrderedAction &ordered : actions) {
-      const Action action = Action::unpack(ordered.code);
-      switch (action.type) {
-      case PURCHASE:
-      case VISIT_NOBLE:
-        purchases.push_back(ordered);
-        break;
-      case TAKE_DIFFERENT:
-      case TAKE_SAME:
-        takes.push_back({attacker_take_score(game, action), ordered});
-        break;
-      case RESERVE_VISIBLE:
-        reserves.push_back(ordered);
-        break;
-      default:
-        passthrough.push_back(ordered);
-        break;
-      }
-    }
-
-    std::sort(takes.begin(), takes.end(),
-              [](const auto &left, const auto &right) {
-                if (left.first != right.first)
-                  return left.first > right.first;
-                return left.second < right.second;
-              });
-    std::sort(reserves.begin(), reserves.end());
-
-    std::vector<OrderedAction> filtered;
-    filtered.insert(filtered.end(), purchases.begin(), purchases.end());
-    for (size_t index = 0; index < takes.size() && index < ATTACKER_TAKE_LIMIT;
-         ++index)
-      filtered.push_back(takes[index].second);
-    for (size_t index = 0;
-         index < reserves.size() && index < ATTACKER_RESERVE_LIMIT; ++index)
-      filtered.push_back(reserves[index]);
-    filtered.insert(filtered.end(), passthrough.begin(), passthrough.end());
-    return filtered;
+    return csplendor::solver_internal::compact_forced_attacker_actions<
+        ATTACKER_TAKE_LIMIT, ATTACKER_RESERVE_LIMIT>(
+        actions, [&](const Action &action) {
+          return attacker_take_score(game, action);
+        });
   }
 
   static int attacker_take_score(const Game &game, const Action &action) {
@@ -576,32 +501,15 @@ private:
     return "";
   }
 
-  static EntryReasonStorage store_reason(EntryReason reason) {
-#ifdef CSPLENDOR_COMPACT_SOLVER_REASONS
-    return reason;
-#else
-    return reason_text(reason);
-#endif
-  }
-
-  static std::string materialize_reason(const EntryReasonStorage &reason) {
-#ifdef CSPLENDOR_COMPACT_SOLVER_REASONS
-    return reason_text(reason);
-#else
-    return reason;
-#endif
-  }
-
-  static EntryReasonStorage score_reason(int score, int current_player) {
+  static EntryReason score_reason(int score, int current_player) {
     if (winner_from_score(score) == current_player)
-      return store_reason(EntryReason::CurrentPlayerWin);
+      return EntryReason::CurrentPlayerWin;
     if (score == 0)
-      return store_reason(EntryReason::CurrentPlayerDraw);
-    return store_reason(EntryReason::AllResponsesLose);
+      return EntryReason::CurrentPlayerDraw;
+    return EntryReason::AllResponsesLose;
   }
 
   static StateKey state_key(const Game &game) {
-    CSPLENDOR_PERF_INC(SolverStateKeyCalls);
     const Board &board = game.board;
     const uint64_t rule_position_hash =
         board.hash() ^ Zobrist::get_instance().turn[board.turn];
@@ -628,7 +536,6 @@ private:
                                                           int depth) const {
     Game game = root_.clone_light();
     std::vector<VisibleOnlyLineEntry> line;
-    CSPLENDOR_PERF_INC(SolverTemporarySetAllocations);
     std::unordered_set<DepthStateKey, DepthStateKeyHash> seen;
     for (int ply = 0; ply < 200 && depth >= 0; ++ply) {
       if (game.is_game_over() || known_card_count(game) == 0)
@@ -637,19 +544,11 @@ private:
       if (seen.find(key) != seen.end())
         break;
       seen.insert(key);
-      CSPLENDOR_PERF_TT_PROBE_SCOPE(forced_line_memo_probe);
       auto it = forced_memo_.find(key);
-      CSPLENDOR_PERF_TT_PROBE_FINISH(forced_line_memo_probe);
-      if (it != forced_memo_.end())
-        CSPLENDOR_PERF_INC(SolverTtHits);
       const ForceEntry *entry =
           it == forced_memo_.end() ? nullptr : &it->second;
       if (entry == nullptr) {
-        CSPLENDOR_PERF_TT_PROBE_SCOPE(forced_line_bounds_probe);
         auto bounds = forced_bounds_.find(key.state);
-        CSPLENDOR_PERF_TT_PROBE_FINISH(forced_line_bounds_probe);
-        if (bounds != forced_bounds_.end())
-          CSPLENDOR_PERF_INC(SolverTtHits);
         if (bounds != forced_bounds_.end() &&
             bounds->second.min_proven_depth <= depth)
           entry = &bounds->second.proven;
@@ -679,18 +578,14 @@ private:
       if (seen.find(key) != seen.end())
         break;
       seen.insert(key);
-      CSPLENDOR_PERF_TT_PROBE_SCOPE(line_memo_probe);
       auto it = memo_.find(key);
-      CSPLENDOR_PERF_TT_PROBE_FINISH(line_memo_probe);
-      if (it != memo_.end())
-        CSPLENDOR_PERF_INC(SolverTtHits);
       if (it == memo_.end() || !it->second.has_action())
         break;
       if (!game.apply_action_code_trusted(it->second.action_code(), false))
         break;
       line.push_back(VisibleOnlyLineEntry{
           it->second.action_code(), winner_from_score(it->second.score()),
-          materialize_reason(it->second.reason()), it->second.action_count()});
+          reason_text(it->second.reason()), it->second.action_count()});
     }
     return line;
   }

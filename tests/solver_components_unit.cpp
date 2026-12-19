@@ -89,43 +89,6 @@ void test_public_solver_value_contracts() {
 }
 
 void test_purchase_visit_diagnostics() {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  using csplendor::perf::Counter;
-  // An explicit editor fixture keeps this test independent of self-play. The
-  // diagnostic belongs to the common enumeration path, including fallback.
-  for (int count : {1, 3, 20}) {
-    Game game(42);
-    game.board.decks[0].count = count;
-    auto &player = game.board.players[0];
-    player.bonuses = {10, 10, 10, 10, 10};
-    player.sync_packed();
-    game.board.invalidate_hash();
-    Action purchase;
-    purchase.type = PURCHASE;
-    purchase.card_id = game.board.visible[0][0];
-    require(game.is_legal(purchase), "diagnostic fixture purchase is illegal");
-    for (size_t edge_limit : {size_t(1), size_t(1000)}) {
-      RevealVerifiedSolver solver(0, 3, 0, 0.0, {}, false, 100000, 500000,
-                                  purchase.pack(), false, 0, false, true);
-      csplendor::perf::reset();
-      const auto frontier = solver.split_root(game, edge_limit);
-      const auto perf = csplendor::perf::snapshot();
-      const auto generated = perf.get(Counter::SolverVisiblePurchaseGenerated);
-      const auto visited = perf.get(Counter::SolverVisiblePurchaseVisited);
-      require(generated == static_cast<uint64_t>(count), "generated count changed");
-      require(visited == std::min(generated, edge_limit + 1), "cutoff visits were miscounted");
-      require(perf.get(Counter::SolverVisiblePurchaseRefills) == 1 &&
-                  perf.get(Counter::SolverVisiblePurchaseApplyCalls) == visited,
-              "purchase scope/apply count changed");
-      require(perf.get(Counter::SolverVisiblePurchaseVisited0) == 0 &&
-                  perf.get(Counter::SolverVisiblePurchaseVisited1) == (visited == 1) &&
-                  perf.get(Counter::SolverVisiblePurchaseVisited2To4) == (visited >= 2 && visited <= 4) &&
-                  perf.get(Counter::SolverVisiblePurchaseVisited5Plus) == (visited >= 5),
-              "exception/full-enumeration visit histogram changed");
-      require(frontier.complete == (edge_limit >= generated), "frontier limit contract changed");
-    }
-  }
-#endif
 }
 
 void test_common_search_values() {
@@ -173,24 +136,24 @@ void test_reveal_score_order_and_locality() {
         return (card * 7 + action * card) % 11 - 5;
       };
       auto expected = cards;
-      sort_reveal_cards_by_score<false>(expected, score);
+      std::sort(expected.begin(), expected.end(), [&](int left, int right) {
+        return score(left) != score(right) ? score(left) > score(right) : left < right;
+      });
       size_t calls = 0;
-      sort_reveal_cards_by_score<true>(cards, [&](int card) {
+      sort_reveal_cards_by_score(cards, [&](int card) {
         ++calls;
         return score(card);
       });
       require(cards == expected, "cached reveal order differs from comparator");
-#ifndef CSPLENDOR_VERIFY_REVEAL_SCORE_ORDER
       require(calls == (size > 1 ? static_cast<size_t>(size) : 0),
               "reveal score must be computed once per candidate, not per compare");
-#endif
     }
   }
   std::vector<int> cards{3, 2, 1, 0};
   const auto original = cards;
   bool threw = false;
   try {
-    sort_reveal_cards_by_score<true>(cards, [](int) -> int {
+    sort_reveal_cards_by_score(cards, [](int) -> int {
       throw std::runtime_error("score failure");
     });
   } catch (const std::runtime_error &) {
@@ -210,27 +173,7 @@ void test_defender_reserve_order_depends_on_return_colour() {
     const auto input_hash = board.hash();
     RevealVerifiedSolver solver(1, 3, 0, 0.0, {}, false, 100000, 500000,
                                 UINT64_MAX, false, 0, true, true);
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    csplendor::perf::reset();
-#endif
     const auto result = solver.split_root(game, 50000);
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    const auto counts = csplendor::perf::snapshot();
-    const auto score_calls = counts.get(
-        csplendor::perf::Counter::SolverDefenderReserveScoreCalls);
-    const auto candidates = counts.get(
-        csplendor::perf::Counter::SolverDefenderReserveSortCandidates);
-    require(candidates > 0, "defender reserve score path was not exercised");
-#ifndef CSPLENDOR_VERIFY_REVEAL_SCORE_ORDER
-    require(csplendor::solver_internal::cache_reveal_scores_enabled
-                ? score_calls == candidates
-                : score_calls > candidates,
-            "defender reserve score-call mechanism changed");
-#endif
-    std::cout << "defender reserve simple=" << simple
-              << " score_calls=" << score_calls
-              << " candidates=" << candidates << '\n';
-#endif
     require(result.complete, "defender reserve frontier was not complete");
     std::unordered_map<uint64_t, std::pair<int, int>> last;
     std::set<int> return_colours;
@@ -379,12 +322,7 @@ void test_solver_tt_layout_and_value_contracts() {
           "deferring the persistent action count disturbed the other fields");
 
   VisibleMemoEntry visible(1, VisibleMemoEntry::Bound::LOWER,
-#ifdef CSPLENDOR_COMPACT_SOLVER_REASONS
                            VisibleEntryReason::CurrentPlayerWin,
-#else
-                           std::string(
-                               "current_player_can_force_visible_only_win"),
-#endif
                            126, true, MAX_MOVES);
   VisibleForceEntry forced(ForceStatus::REFUTED, 168, true, MAX_MOVES);
   require(visible.score() == 1 &&
@@ -396,7 +334,6 @@ void test_solver_tt_layout_and_value_contracts() {
               forced.action_count() == MAX_MOVES,
           "visible TT compact entry lost a field");
 
-#ifdef CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES
   bool rejected_visible_count = false;
   try {
     (void)VisibleForceEntry(
@@ -407,7 +344,6 @@ void test_solver_tt_layout_and_value_contracts() {
   }
   require(rejected_visible_count,
           "compact visible TT accepted an overflowing action count");
-#endif
   if constexpr (sizeof(size_t) > sizeof(uint32_t)) {
     bool rejected_persistent_count = false;
     try {
@@ -446,15 +382,9 @@ void test_solver_tt_layout_and_value_contracts() {
                 layout.visible_force_value == 40 &&
                 layout.visible_bounds_value == 56,
             "compact solver TT layout exceeded its 64-bit libstdc++ budget");
-#ifdef CSPLENDOR_COMPACT_SOLVER_REASONS
     require(layout.visible_memo_entry == 16 && layout.visible_memo_value == 32,
             "compact visible minimax TT layout exceeded its 64-bit libstdc++ "
             "budget");
-#else
-    require(layout.visible_memo_entry == 56 && layout.visible_memo_value == 72,
-            "string-reason visible minimax TT 64-bit libstdc++ baseline "
-            "changed");
-#endif
   }
 #endif
 }
@@ -877,15 +807,9 @@ void test_incremental_reveal_search_state_and_fallback() {
   catalog.remember_initial_position(game);
   RevealSearchState state;
   const bool initialized = state.initialize(game, catalog);
-  if (csplendor::solver_internal::config::
-          incremental_reveal_search_state_enabled) {
-    require(initialized && state.active() &&
-                state.matches_reference(game.board, catalog),
-            "canonical reveal sidecar did not select the fast path");
-  } else {
-    require(!initialized && !state.active(),
-            "disabled reveal sidecar unexpectedly selected the fast path");
-  }
+  require(initialized && state.active() &&
+              state.matches_reference(game.board, catalog),
+          "canonical reveal sidecar did not select the fast path");
 
   if (state.active()) {
     // Exercise ordinary transitions (including concrete visible refills) and
@@ -1071,9 +995,6 @@ void test_reveal_solver_sidecar_restores_on_node_limit() {
 }
 
 void test_incremental_reveal_search_state_random_differential() {
-  if (!csplendor::solver_internal::config::
-          incremental_reveal_search_state_enabled)
-    return;
   for (uint64_t seed = 0; seed < 1000; ++seed) {
     Game game(seed);
     HiddenOutcomeCatalog catalog;

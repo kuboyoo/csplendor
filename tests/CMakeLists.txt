@@ -68,11 +68,6 @@ csplendor_add_native_test(header_solver_memory_budget "${memory_budget_header_so
                           "header;standalone;internal" 10)
 csplendor_add_native_test(solver_normal_rollback_unit solver_normal_rollback_unit.cpp
                           "unit;solver;rollback;oracle" 30)
-set(rollback_fault_header_source "${CMAKE_CURRENT_BINARY_DIR}/header_solver_rollback_faults.cpp")
-file(GENERATE OUTPUT "${rollback_fault_header_source}"
-     CONTENT "#include \"solver_rollback_faults.h\"\nint main() { return 0; }\n")
-csplendor_add_native_test(header_solver_rollback_faults "${rollback_fault_header_source}"
-                          "header;standalone;internal" 10)
 
 csplendor_add_native_test(game_snapshot_unit game_snapshot_unit.cpp
                           "unit;snapshot;serialization;standalone-header" 30)
@@ -86,8 +81,6 @@ csplendor_add_native_test(incremental_hash_unit incremental_hash_unit.cpp
                           "unit;state;hash;incremental;differential" 120)
 csplendor_add_native_test(state_copy_unit state_copy_unit.cpp
                           "unit;state;copy;snapshot;undo" 30)
-csplendor_add_native_test(perf_counters_unit perf_counters_unit.cpp
-                          "unit;performance;instrumentation" 30)
 csplendor_add_native_test(fastpath_equivalence_unit fastpath_equivalence_unit.cpp
                           "unit;oracle;equivalence;rng" 60)
 csplendor_add_native_test(portable_rng_unit portable_rng_unit.cpp

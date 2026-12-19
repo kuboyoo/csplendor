@@ -132,18 +132,12 @@ uint64_t require_hash_oracle(Board &board, Coverage &coverage) {
 }
 
 void require_valid_cache_after_success(Board &board, Coverage &coverage) {
-#ifdef CSPLENDOR_INCREMENTAL_EXACT_HASH
   require(board.hash_valid,
           "valid-cache trusted apply did not preserve cache validity");
   const uint64_t oracle = board.compute_hash_uncached();
   ++coverage.oracle_checks;
   require(board.cached_hash == oracle,
           "incrementally maintained exact hash differs from oracle");
-#else
-  require(!board.hash_valid,
-          "non-incremental build unexpectedly retained exact cache");
-  static_cast<void>(require_hash_oracle(board, coverage));
-#endif
 }
 
 bool action_uses_hidden_reserve(const Game &game, const Action &action) {

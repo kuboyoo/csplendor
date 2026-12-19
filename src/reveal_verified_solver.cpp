@@ -2,7 +2,6 @@
 #include "action.h"
 #include "move_generator.h"
 #include "parallel_mate_solver.h"
-#include "perf_counters.h"
 #include "reveal_solver_components.h"
 #include "rule_transition.h"
 #include "solver_action_filter.h"
@@ -20,7 +19,6 @@
 #include <iterator>
 #include <map>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <tuple>
 #include <unordered_map>
@@ -96,7 +94,6 @@ public:
       result.unknown_reason = exc.what();
     }
     release_shared_tables();
-    verify_reveal_state(game);
 
     stats_.elapsed_ms = limits_.elapsed_ms();
     result.memoized_states =
@@ -146,7 +143,6 @@ public:
       result.reason = exc.what();
       result.unknown_reason = exc.what();
     }
-    verify_reveal_state(game);
 
     stats_.elapsed_ms = limits_.elapsed_ms();
     trim_exact_cache(max_cache_states);
@@ -279,7 +275,6 @@ public:
       result.reason = "frontier_not_materialized";
       result.unknown_reason = exc.what();
     }
-    verify_reveal_state(game);
 
     stats_.elapsed_ms = limits_.elapsed_ms();
     result.memoized_states = memo_.size();
@@ -349,7 +344,6 @@ public:
         result.unknown_reason = exc.what();
       }
     }
-    verify_reveal_state(game);
 
     stats_.elapsed_ms = limits_.elapsed_ms();
     result.memoized_states = 0;
@@ -412,7 +406,6 @@ private:
         : owner_(owner), game_(game), previous_board_(game.board),
           previous_state_(owner.reveal_state_),
           previous_blank_refill_(game.blank_refill_mode) {
-      CSPLENDOR_PERF_INC(BoardSnapshotCopies);
     }
 
     ScopedBranchRollback(const ScopedBranchRollback &) = delete;
@@ -429,8 +422,6 @@ private:
       game_.blank_refill_mode = previous_blank_refill_;
       owner_.reveal_state_ = previous_state_;
       mutated_ = false;
-      CSPLENDOR_PERF_INC(BoardRestores);
-      CSPLENDOR_PERF_INC(SolverBoardRollbacks);
     }
 
   private:
@@ -468,35 +459,6 @@ private:
   // Count visits even on early visitor cutoff or exception. The generated
   // list alone is NOT evidence that purchase-common work can be amortized.
   // The entire scope vanishes when instrumentation is disabled.
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  class RefillVisitCounter {
-  public:
-    RefillVisitCounter(const Action &action, size_t generated) noexcept {
-      purchase_ = action.type == PURCHASE;
-      if (purchase_) {
-        CSPLENDOR_PERF_INC(SolverVisiblePurchaseRefills);
-        CSPLENDOR_PERF_ADD(SolverVisiblePurchaseGenerated, generated);
-      }
-    }
-    void visit() noexcept {
-      if (purchase_) {
-        ++visited_;
-        CSPLENDOR_PERF_INC(SolverVisiblePurchaseVisited);
-      }
-    }
-    ~RefillVisitCounter() {
-      if (purchase_) {
-        if (visited_ == 0) CSPLENDOR_PERF_INC(SolverVisiblePurchaseVisited0);
-        else if (visited_ == 1) CSPLENDOR_PERF_INC(SolverVisiblePurchaseVisited1);
-        else if (visited_ <= 4) CSPLENDOR_PERF_INC(SolverVisiblePurchaseVisited2To4);
-        else CSPLENDOR_PERF_INC(SolverVisiblePurchaseVisited5Plus);
-      }
-    }
-  private:
-    size_t visited_ = 0;
-    bool purchase_ = false;
-  };
-#endif
 
   bool apply_action_tracked(Game &game, const Action &action) {
     return apply_tracked(game,
@@ -506,29 +468,6 @@ private:
   bool apply_action_code_tracked(Game &game, uint64_t code) {
     return apply_tracked(
         game, [&] { return game.apply_action_code_trusted(code, false); });
-  }
-
-  void verify_reveal_state(const Game &game) const noexcept {
-#if defined(CSPLENDOR_REUSE_SEARCH_SCRATCH) && defined(CSPLENDOR_PERF_INSTRUMENTATION)
-    // Diagnostic-only retained payload, including pointer slots but excluding
-    // allocator bookkeeping. No memory is reserved from the mate depth limit.
-    assert(scratch_.active() == 0);
-    size_t payload = scratch_.frames().size() * sizeof(SearchScratchFrame) +
-                     scratch_.frames().capacity() * sizeof(void *);
-    for (const auto &frame : scratch_.frames()) {
-      payload += frame->actions.capacity() * sizeof(OrderedAction) +
-                 frame->reveal_cards.capacity() * sizeof(int);
-      CSPLENDOR_PERF_MAX(SolverScratchActionCapacityMax, frame->actions.capacity());
-      CSPLENDOR_PERF_MAX(SolverScratchRevealCapacityMax, frame->reveal_cards.capacity());
-    }
-    CSPLENDOR_PERF_MAX(SolverScratchFrameCountMax, scratch_.frames().size());
-    CSPLENDOR_PERF_MAX(SolverScratchPayloadBytesMax, payload);
-#endif
-#ifdef CSPLENDOR_VERIFY_REVEAL_SEARCH_STATE
-    reveal_state_.verify_or_abort(game.board, hidden_catalog_);
-#else
-    (void)game;
-#endif
   }
 
   using StateKey = csplendor::solver_internal::RevealStateKey;
@@ -575,11 +514,9 @@ private:
       reveal_cards.clear();
     }
   };
-#ifdef CSPLENDOR_REUSE_SEARCH_SCRATCH
   using SearchScratch =
       csplendor::solver_internal::RecursionScratch<SearchScratchFrame>;
   SearchScratch scratch_;
-#endif
 
   // ---- Parallel search (doc/mate_usage.md「並列の詰み探索」) ----
 
@@ -1197,11 +1134,8 @@ private:
     using MemoKey = typename MemoType::key_type;
     using MemoEntry = typename MemoType::mapped_type;
     const MemoKey key{state, depth};
-    CSPLENDOR_PERF_TT_PROBE_SCOPE(tt_probe);
     auto *hit = memo.find(key);
-    CSPLENDOR_PERF_TT_PROBE_FINISH(tt_probe);
     if (hit != nullptr) {
-      CSPLENDOR_PERF_INC(SolverTtHits);
       ++stats_.memo_hits;
       if constexpr (MemoEntry::tracks_persistence && !MemoType::concurrent) {
         if (hit->generation() != search_generation_)
@@ -1265,14 +1199,12 @@ private:
       fill_winning_last_moves(game, actions);
     else
       fill_ordered_actions(game, actions, exact_refinement);
-    CSPLENDOR_PERF_INC(SolverTemporaryVectorAllocations);
     filter_probe_actions(attacker_node, actions);
     apply_order_hints(state.board_hash(), attacker_node, actions);
     if (exact_refinement)
       prefer_iterative_action(state, depth, game.current_player(), actions);
     prefer_line_move(attacker_node, actions);
     if (attacker_node) {
-#ifdef CSPLENDOR_REUSE_SEARCH_SCRATCH
       // The exhaustive path only reordered a copy. Keep this frame's
       // capacity; constrained/filtering paths retain the existing selection
       // algorithm.
@@ -1282,7 +1214,6 @@ private:
           !(is_root && required_root_action_ != UINT64_MAX))
         prefer_candidate_action(actions, depth);
       else
-#endif
         actions = forced_attacker_actions(game, actions, depth, is_root);
     }
     stats_.legal_moves += actions.size();
@@ -1306,12 +1237,8 @@ private:
     using MemoEntry = typename MemoType::mapped_type;
     const MemoKey key{state, depth};
 
-#ifdef CSPLENDOR_REUSE_SEARCH_SCRATCH
     SearchScratch::Lease scratch_lease(scratch_);
     SearchScratchFrame &frame = scratch_lease.get();
-#else
-    SearchScratchFrame frame;
-#endif
     auto &actions = frame.actions;
     const int current_player = game.current_player();
     const bool attacker_node = current_player == attacker_;
@@ -1480,12 +1407,8 @@ private:
     if (replies.exact() && depth > 0) {
       for (int cached_depth = depth - 1;
            cached_depth >= 0 && iterative == nullptr; --cached_depth) {
-        CSPLENDOR_PERF_TT_PROBE_SCOPE(iterative_memo_probe);
         const PersistentEntry *cached =
             find_exact(ExactDepthStateKey{state, cached_depth});
-        CSPLENDOR_PERF_TT_PROBE_FINISH(iterative_memo_probe);
-        if (cached != nullptr)
-          CSPLENDOR_PERF_INC(SolverTtHits);
         if (cached == nullptr || !cached->has_action() ||
             cached->status() != ForceStatus::REFUTED)
           continue;
@@ -1576,7 +1499,6 @@ private:
     // Flushing keeps the hit rate high between flushes, unlike refusing new
     // entries, which starves the search of memoisation. 64-byte slots at a
     // load factor of at most 0.7: about 92 bytes per entry at the cap.
-    CSPLENDOR_PERF_INC(SolverTtStores);
     if constexpr (MemoType::concurrent) {
       // The shared table keeps the first entry of a key and never flushes.
       memo.insert(key, entry);
@@ -1604,12 +1526,8 @@ private:
     if (actions.size() < 2 || depth <= 0)
       return;
     for (int cached_depth = depth - 1; cached_depth >= 0; --cached_depth) {
-      CSPLENDOR_PERF_TT_PROBE_SCOPE(iterative_memo_probe);
       const PersistentEntry *cached =
           find_exact(ExactDepthStateKey{state, cached_depth});
-      CSPLENDOR_PERF_TT_PROBE_FINISH(iterative_memo_probe);
-      if (cached != nullptr)
-        CSPLENDOR_PERF_INC(SolverTtHits);
       if (cached == nullptr || !cached->has_action())
         continue;
       const bool useful = current_player == attacker_
@@ -1688,18 +1606,11 @@ private:
     const int slot = visible_refill_slot(game.board, action);
     if (level < 0 || level >= 3 || slot < 0 || game.board.decks[level].empty())
       return false;
-#ifdef CSPLENDOR_REUSE_SEARCH_SCRATCH
     SearchScratch::Lease scratch_lease(scratch_);
     auto &cards = scratch_lease.get().reveal_cards;
-#else
-    std::vector<int> cards;
-#endif
     visible_refill_cards(game, action, level, slot, cards);
     if (cards.empty())
       return false;
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    RefillVisitCounter visits(action, cards.size());
-#endif
     ScopedBranchRollback rollback(*this, game);
     size_t visited = 0;
     bool cut_tried = false;
@@ -1715,9 +1626,6 @@ private:
       rollback.mark_mutated();
       if (!apply_visible_refill_outcome(game, action, level, slot, card_id))
         continue;
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-      visits.visit();
-#endif
       if (!visitor(card_id))
         return false;
       ++visited;
@@ -1728,12 +1636,8 @@ private:
   template <typename Visitor>
   bool for_each_deck_reserve_outcome(Game &game, const Action &action,
                                      Visitor visitor) {
-#ifdef CSPLENDOR_REUSE_SEARCH_SCRATCH
     SearchScratch::Lease scratch_lease(scratch_);
     auto &cards = scratch_lease.get().reveal_cards;
-#else
-    std::vector<int> cards;
-#endif
     deck_reserve_cards(game, action, cards);
     stats_.deck_reserve_candidates += cards.size();
     if (cards.empty())
@@ -1751,37 +1655,8 @@ private:
     return true;
   }
 
-  struct CardEquivalenceKey {
-    int level = 0;
-    int points = 0;
-    int bonus = 0;
-    std::array<uint8_t, 5> cost = {0};
-
-    bool operator<(const CardEquivalenceKey &other) const {
-      if (level != other.level)
-        return level < other.level;
-      if (points != other.points)
-        return points < other.points;
-      if (bonus != other.bonus)
-        return bonus < other.bonus;
-      return cost < other.cost;
-    }
-  };
-
-  static CardEquivalenceKey card_equivalence_key(int card_id) {
-    const Card &card = get_card(card_id);
-    return CardEquivalenceKey{card.level, card.points, card.bonus, card.cost};
-  }
-
-  static bool
-  remember_card_equivalence(std::set<CardEquivalenceKey> &legacy_seen,
-                            CardEquivalenceMask &class_seen, int card_id) {
-    CSPLENDOR_PERF_INC(SolverCardEquivalenceLookups);
-    if (csplendor::solver_internal::card_equivalence_classes_enabled) {
-      return class_seen.insert(
-          csplendor::solver_internal::card_equivalence_class(card_id));
-    }
-    return legacy_seen.insert(card_equivalence_key(card_id)).second;
+  static bool remember_card_equivalence(CardEquivalenceMask &seen, int card_id) {
+    return seen.insert(csplendor::solver_internal::card_equivalence_class(card_id));
   }
 
   void deck_reserve_cards(const Game &game, const Action &action,
@@ -1790,13 +1665,10 @@ private:
     cards.clear();
     if (level < 0 || level >= 3 || game.board.decks[level].empty())
       return;
-    std::set<CardEquivalenceKey> legacy_seen;
     CardEquivalenceMask class_seen;
-    if (!csplendor::solver_internal::card_equivalence_classes_enabled)
-      CSPLENDOR_PERF_INC(SolverTemporarySetAllocations);
     for (uint8_t card_id : game.board.decks[level]) {
       if (!reveal_state_.is_claimed(game.board, card_id) &&
-          remember_card_equivalence(legacy_seen, class_seen, card_id))
+          remember_card_equivalence(class_seen, card_id))
         cards.push_back(static_cast<int>(card_id));
     }
     // Blank search: a card consumed into a blank slot left the deck array but
@@ -1804,18 +1676,15 @@ private:
     // search every hidden unclaimed card is still in the array: nothing added.
     for (uint8_t card_id : consumed_hidden_cards(game.board, level)) {
       if (!reveal_state_.is_claimed(game.board, card_id) &&
-          remember_card_equivalence(legacy_seen, class_seen, card_id))
+          remember_card_equivalence(class_seen, card_id))
         cards.push_back(static_cast<int>(card_id));
     }
     if (game.current_player() != attacker_ && cards.size() > 1) {
-      CSPLENDOR_PERF_ADD(SolverDefenderReserveSortCandidates, cards.size());
       csplendor::solver_internal::sort_reveal_cards_by_score(
           cards, [&](int card_id) {
             return defender_reserved_card_threat_score(game, action, card_id);
           });
     }
-    CSPLENDOR_PERF_ADD(SolverRevealCandidates, cards.size());
-    record_reveal_scratch_size(cards.size());
   }
 
   // Cards of `level` hidden at the root that are no longer in the deck array
@@ -1831,19 +1700,9 @@ private:
     return hidden_catalog_.hidden_at(level).minus(in_deck);
   }
 
-  static void record_reveal_scratch_size(size_t count) {
-    if (count == 0)
-      CSPLENDOR_PERF_INC(SolverScratchReveals0);
-    else if (count <= 16)
-      CSPLENDOR_PERF_INC(SolverScratchReveals1To16);
-    else
-      CSPLENDOR_PERF_INC(SolverScratchReveals17Plus);
-  }
-
   static int defender_reserved_card_threat_score(const Game &game,
                                                  const Action &action,
                                                  int card_id) {
-    CSPLENDOR_PERF_INC(SolverDefenderReserveScoreCalls);
     if (!is_valid_card_id(card_id))
       return 0;
     const Board &board = game.board;
@@ -1883,18 +1742,13 @@ private:
     cards.clear();
     if (level < 0 || level >= 3 || game.board.decks[level].empty())
       return;
-    std::set<CardEquivalenceKey> legacy_seen;
     CardEquivalenceMask class_seen;
-    if (!csplendor::solver_internal::card_equivalence_classes_enabled)
-      CSPLENDOR_PERF_INC(SolverTemporarySetAllocations);
     for (uint8_t card_id : game.board.decks[level]) {
       if (!reveal_state_.is_claimed(game.board, card_id) &&
-          remember_card_equivalence(legacy_seen, class_seen, card_id))
+          remember_card_equivalence(class_seen, card_id))
         cards.push_back(static_cast<int>(card_id));
     }
-    CSPLENDOR_PERF_ADD(SolverRevealCandidates, cards.size());
     order_visible_refill_cards_by_blank_probe(game, action, level, slot, cards);
-    record_reveal_scratch_size(cards.size());
   }
 
   void order_visible_refill_cards_by_blank_probe(
@@ -1905,7 +1759,6 @@ private:
     Game blank = game.clone_light();
     if (!apply_visible_refill_blank_outcome(blank, action, level, slot))
       return;
-    CSPLENDOR_PERF_ADD(SolverVisibleRefillSortCandidates, cards.size());
     csplendor::solver_internal::sort_reveal_cards_by_score(
         cards, [&](int card_id) {
           return reveal_counterexample_score(blank, level, card_id);
@@ -1927,7 +1780,6 @@ private:
 
   static int reveal_counterexample_score(const Game &blank, int level,
                                          int card_id) {
-    CSPLENDOR_PERF_INC(SolverVisibleRefillScoreCalls);
     if (!is_valid_card_id(card_id))
       return 0;
     const Board &board = blank.board;
@@ -2013,10 +1865,6 @@ private:
 
   bool apply_visible_refill_outcome(Game &game, const Action &action, int level,
                                   int slot, int card_id) {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-    if (action.type == PURCHASE)
-      CSPLENDOR_PERF_INC(SolverVisiblePurchaseApplyCalls);
-#endif
     if (!is_valid_card_id(card_id) || get_card(card_id).level - 1 != level ||
         slot < 0 || slot >= Board::CARDS_PER_LEVEL ||
         !prepare_reveal_card(game, level, card_id))
@@ -2345,12 +2193,6 @@ private:
       actions.push_back(ordered_action(action, code));
     }
     std::sort(actions.begin(), actions.end());
-    if (actions.empty())
-      CSPLENDOR_PERF_INC(SolverScratchActions0);
-    else if (actions.size() <= 16)
-      CSPLENDOR_PERF_INC(SolverScratchActions1To16);
-    else
-      CSPLENDOR_PERF_INC(SolverScratchActions17Plus);
   }
 
   void add_oracle_actions(const Game &game,
@@ -2496,10 +2338,8 @@ private:
   }
 
   bool apply_oracle_action(Game &game, const OrderedAction &ordered) const {
-#ifdef CSPLENDOR_INCREMENTAL_EXACT_HASH
     if (game.board.hash_valid)
       return apply_oracle_action_with_mutator<true>(game, ordered);
-#endif
     return apply_oracle_action_with_mutator<false>(game, ordered);
   }
 
@@ -2558,66 +2398,17 @@ private:
       return exhaustive;
     }
 
-    std::vector<OrderedAction> filtered;
-    if (csplendor::solver_internal::compact_forced_actions_enabled) {
-      const auto score = [&](const Action &action) {
-        return attacker_take_score(game, action);
-      };
-      const int index = depth_ - depth;
-      if (index >= 0 &&
-          index < static_cast<int>(preferred_attacker_actions_.size())) {
-        filtered = csplendor::solver_internal::compact_forced_attacker_actions<
-            ATTACKER_TAKE_LIMIT, ATTACKER_RESERVE_LIMIT, true>(
-            actions, score, preferred_attacker_actions_[index]);
-      } else {
-        filtered = csplendor::solver_internal::compact_forced_attacker_actions<
-            ATTACKER_TAKE_LIMIT, ATTACKER_RESERVE_LIMIT>(actions, score);
-      }
-    } else {
-      std::vector<OrderedAction> purchases;
-      std::vector<std::pair<int, OrderedAction>> takes;
-      std::vector<OrderedAction> reserves;
-      std::vector<OrderedAction> passthrough;
-      for (const OrderedAction &ordered : actions) {
-        const Action action = Action::unpack(ordered.code);
-        switch (action.type) {
-        case PURCHASE:
-        case VISIT_NOBLE:
-          purchases.push_back(ordered);
-          break;
-        case TAKE_DIFFERENT:
-        case TAKE_SAME:
-          takes.push_back({attacker_take_score(game, action), ordered});
-          break;
-        case RESERVE_VISIBLE:
-          reserves.push_back(ordered);
-          break;
-        default:
-          passthrough.push_back(ordered);
-          break;
-        }
-      }
-
-      std::sort(takes.begin(), takes.end(),
-                [](const auto &left, const auto &right) {
-                  if (left.first != right.first)
-                    return left.first > right.first;
-                  return left.second < right.second;
-                });
-      std::sort(reserves.begin(), reserves.end());
-      prefer_candidate_action_by(
-          takes, depth, [](const auto &item) { return item.second.code; });
-      prefer_candidate_action(reserves, depth);
-
-      filtered.insert(filtered.end(), purchases.begin(), purchases.end());
-      for (size_t index = 0;
-           index < takes.size() && index < ATTACKER_TAKE_LIMIT; ++index)
-        filtered.push_back(takes[index].second);
-      for (size_t index = 0;
-           index < reserves.size() && index < ATTACKER_RESERVE_LIMIT; ++index)
-        filtered.push_back(reserves[index]);
-      filtered.insert(filtered.end(), passthrough.begin(), passthrough.end());
-    }
+    const auto score = [&](const Action &action) {
+      return attacker_take_score(game, action);
+    };
+    const int index = depth_ - depth;
+    std::vector<OrderedAction> filtered =
+        index >= 0 && index < static_cast<int>(preferred_attacker_actions_.size())
+            ? csplendor::solver_internal::compact_forced_attacker_actions<
+                  ATTACKER_TAKE_LIMIT, ATTACKER_RESERVE_LIMIT, true>(
+                  actions, score, preferred_attacker_actions_[index])
+            : csplendor::solver_internal::compact_forced_attacker_actions<
+                  ATTACKER_TAKE_LIMIT, ATTACKER_RESERVE_LIMIT>(actions, score);
     prefer_candidate_action(filtered, depth);
     return filtered;
   }
@@ -2744,7 +2535,6 @@ private:
     z *= 0x94D049BB133111EBull;
     return z ^ (z >> 31);
   }
-
 
   // ---- Probabilistic mate ("near mate") -------------------------------
   // Same tree as the exact proof search: attacker nodes take the maximum,
@@ -3064,7 +2854,6 @@ private:
           }
       }
     }
-    verify_reveal_state(game);
     stats_.elapsed_ms = limits_.elapsed_ms();
     result.memoized_states = prob_memo_.size();
     result.stats = stats_;
@@ -3164,16 +2953,11 @@ private:
   }
 
   StateKey state_key(const Game &game, bool root_independent = false) const {
-    CSPLENDOR_PERF_INC(SolverStateKeyCalls);
     const Board &board = game.board;
     CardSet unseen;
     CardSet acquired_hidden;
     uint64_t rule_position_hash = 0;
     if (reveal_state_.active()) {
-      CSPLENDOR_PERF_INC(SolverRevealStateFastKeyReads);
-#ifdef CSPLENDOR_VERIFY_REVEAL_SEARCH_STATE
-      reveal_state_.verify_or_abort(board, hidden_catalog_);
-#endif
       unseen = reveal_state_.remaining_all();
       acquired_hidden =
           root_independent ? CardSet{} : reveal_state_.acquired_hidden();
@@ -3229,11 +3013,7 @@ private:
       Game &game, int depth, size_t edge_limit,
       std::vector<RevealVerifiedFrontierEdge> &frontier_edges) {
     const DepthStateKey key{state_key(game), depth};
-    CSPLENDOR_PERF_TT_PROBE_SCOPE(frontier_memo_probe);
     const Entry *found = memo_.find(key);
-    CSPLENDOR_PERF_TT_PROBE_FINISH(frontier_memo_probe);
-    if (found != nullptr)
-      CSPLENDOR_PERF_INC(SolverTtHits);
     const bool preserve_child_depth = can_resolve_final_round(game);
     const Entry entry = found == nullptr ? Entry{} : *found;
     bool proven = found != nullptr && entry.status() == ForceStatus::PROVEN;
@@ -3568,21 +3348,13 @@ private:
         return id;
       }
     }
-    CSPLENDOR_PERF_TT_PROBE_SCOPE(proof_memo_probe);
     const Entry *found = memo_.find(key);
-    CSPLENDOR_PERF_TT_PROBE_FINISH(proof_memo_probe);
-    if (found != nullptr)
-      CSPLENDOR_PERF_INC(SolverTtHits);
     if (found == nullptr || found->status() != ForceStatus::PROVEN) {
       DepthPath path(path_reserve_capacity(depth));
       const ForceStatus refined = forced_win(game, path, depth, false, id == 0);
       if (refined != ForceStatus::PROVEN)
         throw ProofDagBuildAborted("proof DAG reveal refinement failed");
-      CSPLENDOR_PERF_TT_PROBE_SCOPE(refined_proof_memo_probe);
       found = memo_.find(key);
-      CSPLENDOR_PERF_TT_PROBE_FINISH(refined_proof_memo_probe);
-      if (found != nullptr)
-        CSPLENDOR_PERF_INC(SolverTtHits);
     }
     if (found == nullptr || found->status() != ForceStatus::PROVEN) {
       throw ProofDagBuildAborted("proof DAG references unmaterialized subtree");
@@ -3654,7 +3426,6 @@ private:
   std::vector<RevealVerifiedLineEntry>
   principal_line_from_memo(Game &game, bool exact_refinement, MemoType &memo) {
     std::vector<RevealVerifiedLineEntry> line;
-    CSPLENDOR_PERF_INC(SolverTemporarySetAllocations);
     std::unordered_set<DepthStateKey, DepthStateKeyHash> seen;
     int depth = depth_;
     // True right after a defender node proven by the last-reply cut: its
@@ -3669,11 +3440,7 @@ private:
         break;
       seen.insert(seen_key);
       const typename MemoType::key_type key{state, depth};
-      CSPLENDOR_PERF_TT_PROBE_SCOPE(line_memo_probe);
       const auto *hit = memo.find(key);
-      CSPLENDOR_PERF_TT_PROBE_FINISH(line_memo_probe);
-      if (hit != nullptr)
-        CSPLENDOR_PERF_INC(SolverTtHits);
       typename MemoType::mapped_type entry;
       bool found = hit != nullptr;
       if (found) {

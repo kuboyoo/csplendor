@@ -9,12 +9,6 @@
 
 namespace csplendor::solver_internal {
 
-#ifdef CSPLENDOR_CARD_EQUIVALENCE_CLASSES
-inline const volatile bool card_equivalence_classes_enabled = true;
-#else
-inline const volatile bool card_equivalence_classes_enabled = false;
-#endif
-
 constexpr bool same_card_equivalence_tuple(const Card &left,
                                            const Card &right) noexcept {
   if (left.level != right.level || left.points != right.points ||

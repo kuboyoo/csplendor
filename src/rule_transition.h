@@ -1,7 +1,6 @@
 #ifndef CSPLENDOR_RULE_TRANSITION_H
 #define CSPLENDOR_RULE_TRANSITION_H
 
-#include "perf_counters.h"
 #include "rule_query.h"
 #include <algorithm>
 #include <array>
@@ -170,7 +169,6 @@ inline bool purchase_card(Board &board, Mutator &mutation, const Card &card,
     mutation.set_bank(
         color,
         static_cast<uint8_t>(static_cast<int>(board.bank[color]) + from_gems));
-    CSPLENDOR_ROLLBACK_FAULT(PaymentColour);
     gold_used += from_gold;
   }
   if constexpr (ValidatePayment) {
@@ -184,7 +182,6 @@ inline bool purchase_card(Board &board, Mutator &mutation, const Card &card,
                               static_cast<int>(board.bank[GOLD]) + gold_used));
 
   player.purchased_cards.add(card.id);
-  CSPLENDOR_ROLLBACK_FAULT(ProvenanceAppend);
   mutation.set_player_purchased_count(
       player_index, static_cast<uint8_t>(player.purchased_count + 1));
   mutation.set_player_bonus(
@@ -213,7 +210,6 @@ inline void acquire_noble_unchecked(Board &board, Mutator &mutation,
       static_cast<uint8_t>(player.points + get_noble(noble_id).points));
   player.acquired_nobles.push_back(static_cast<uint8_t>(noble_id));
   mutation.remove_noble(static_cast<uint8_t>(noble_id));
-  CSPLENDOR_ROLLBACK_FAULT(NobleAcquired);
 }
 
 inline void check_game_end(Board &board) {

@@ -57,31 +57,9 @@ _SAFE_CMAKE_CACHE_KEYS = frozenset(
         "CSPLENDOR_BUILD_ENGINE_BENCHMARK",
         "CSPLENDOR_BUILD_NATIVE_TESTS",
         "CSPLENDOR_BUILD_PYTHON_MODULE",
-        "CSPLENDOR_CARD_EQUIVALENCE_CLASSES",
-        "CSPLENDOR_CLOSED_FORM_RETURN_COUNT",
-        "CSPLENDOR_COMPACT_FORCED_ACTIONS",
-        "CSPLENDOR_COMPACT_SOLVER_REASONS",
-        "CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES",
-        "CSPLENDOR_CACHE_REVEAL_SCORES",
-        "CSPLENDOR_REUSE_SEARCH_SCRATCH",
-        "CSPLENDOR_SOLVER_NORMAL_ROLLBACK",
-        "CSPLENDOR_GROUP_TAKE_CANDIDATES",
-        "CSPLENDOR_RETURN_RANK_SELECTION",
-        "CSPLENDOR_VERIFY_SOLVER_ROLLBACK",
-        "CSPLENDOR_VERIFY_REVEAL_SCORE_ORDER",
         "CSPLENDOR_CPU_TARGET",
         "CSPLENDOR_ENABLE_LTO",
-        "CSPLENDOR_INCREMENTAL_EXACT_HASH",
-        "CSPLENDOR_INCREMENTAL_REVEAL_SEARCH_STATE",
-        "CSPLENDOR_NOBLE_ELIGIBILITY_TABLE",
-        "CSPLENDOR_PACKED_CODE_SINK",
-        "CSPLENDOR_PERF_INSTRUMENTATION",
-        "CSPLENDOR_RETURN_PATTERN_TABLE",
         "CSPLENDOR_SANITIZER",
-        "CSPLENDOR_SINGLE_PASS_LEGAL_CODES",
-        "CSPLENDOR_SOLVER_PATH_STACK",
-        "CSPLENDOR_VERIFY_INCREMENTAL_HASH",
-        "CSPLENDOR_VERIFY_REVEAL_SEARCH_STATE",
     }
 )
 _FLAG_CACHE_KEYS = frozenset(
@@ -94,42 +72,6 @@ _BENCHMARK_BUILD_KEYS = _SAFE_CMAKE_CACHE_KEYS - {
     # benchmark_engine_hotpaths or csplendor_core compile options.
     "CSPLENDOR_BUILD_NATIVE_TESTS",
     "CSPLENDOR_BUILD_PYTHON_MODULE",
-    # This is the explicit Phase-1A A/B experiment axis. Preserve its value in
-    # each manifest, but do not reject the intended OFF/ON comparison solely
-    # because this one option differs. Verification remains part of the build
-    # fingerprint and must match across throughput binaries.
-    "CSPLENDOR_INCREMENTAL_EXACT_HASH",
-    # Phase-2A experiment axis. Keep the OFF/ON value in each manifest while
-    # allowing the paired runner to compare the two otherwise-identical builds.
-    "CSPLENDOR_NOBLE_ELIGIBILITY_TABLE",
-    # Phase-2B code-materialization experiment axis.
-    "CSPLENDOR_SINGLE_PASS_LEGAL_CODES",
-    # Phase-2B token-return count experiment axis.
-    "CSPLENDOR_CLOSED_FORM_RETURN_COUNT",
-    # Phase-2B token-return emit experiment axis.
-    "CSPLENDOR_RETURN_PATTERN_TABLE",
-    # Phase-2B packed legal-code sink experiment axis.
-    "CSPLENDOR_PACKED_CODE_SINK",
-    # Phase-3A recursive path-container experiment axis.
-    "CSPLENDOR_SOLVER_PATH_STACK",
-    # Phase-3A reveal-card equivalence experiment axis.
-    "CSPLENDOR_CARD_EQUIVALENCE_CLASSES",
-    # Phase-3A attacker-action scratch experiment axis.
-    "CSPLENDOR_COMPACT_FORCED_ACTIONS",
-    # Phase-3A visible-solver TT metadata experiment axis.
-    "CSPLENDOR_COMPACT_SOLVER_REASONS",
-    # Phase-3B reveal-search sidecar experiment axis.
-    "CSPLENDOR_INCREMENTAL_REVEAL_SEARCH_STATE",
-    # Phase-3C solver transposition-table representation experiment axis.
-    "CSPLENDOR_COMPACT_SOLVER_TT_ENTRIES",
-    # Phase-3D-P1 scoring experiment axis (verification is NOT an axis).
-    "CSPLENDOR_CACHE_REVEAL_SCORES",
-    # Phase-3D-P2 temporary storage experiment axis.
-    "CSPLENDOR_REUSE_SEARCH_SCRATCH",
-    # Phase-3D-1 ordinary transition rollback experiment axis.
-    "CSPLENDOR_SOLVER_NORMAL_ROLLBACK",
-    "CSPLENDOR_GROUP_TAKE_CANDIDATES",
-    "CSPLENDOR_RETURN_RANK_SELECTION",
 }
 _SAFE_FLAG_PREFIXES = (
     "-march=",
@@ -288,10 +230,6 @@ def _cmake_build_metadata(cache_path: Path | None) -> tuple[dict[str, Any], str 
     benchmark_entries = {
         key: value for key, value in raw_entries.items() if key in _BENCHMARK_BUILD_KEYS
     }
-    # Pre-3D-P1 reference trees cannot enable this verifier. Missing means OFF,
-    # while ON must still prevent comparison with a deployment timing build.
-    benchmark_entries.setdefault("CSPLENDOR_VERIFY_REVEAL_SCORE_ORDER", "OFF")
-    benchmark_entries.setdefault("CSPLENDOR_VERIFY_SOLVER_ROLLBACK", "OFF")
     benchmark_entries.setdefault("CSPLENDOR_ENABLE_LTO", "OFF")
     profile_fingerprints = {}
     for axis, ignored in {

@@ -6,7 +6,6 @@
 #include "action_encoder_v3.h"
 #include "action_encoder_v5.h"
 #include "game.h"
-#include "perf_counters.h"
 #include "reveal_solver_components.h"
 #include "reveal_verified_solver.h"
 #include "solver_tt_types.h"
@@ -43,118 +42,6 @@
 #include <unistd.h>
 #endif
 
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-namespace benchmark_allocation_instrumentation {
-
-enum class Kind : size_t { Scalar, Array, AlignedScalar, AlignedArray, Count };
-
-constexpr size_t kKindCount = static_cast<size_t>(Kind::Count);
-std::atomic<bool> enabled{false};
-std::array<std::atomic<uint64_t>, kKindCount> calls{};
-std::array<std::atomic<uint64_t>, kKindCount> bytes{};
-
-void record(Kind kind, size_t allocation_bytes) noexcept {
-  if (!enabled.load(std::memory_order_relaxed))
-    return;
-  const size_t index = static_cast<size_t>(kind);
-  calls[index].fetch_add(1, std::memory_order_relaxed);
-  bytes[index].fetch_add(static_cast<uint64_t>(allocation_bytes),
-                         std::memory_order_relaxed);
-}
-
-void reset_and_enable() noexcept {
-  for (size_t index = 0; index < kKindCount; ++index) {
-    calls[index].store(0, std::memory_order_relaxed);
-    bytes[index].store(0, std::memory_order_relaxed);
-  }
-  enabled.store(true, std::memory_order_release);
-}
-
-void disable() noexcept { enabled.store(false, std::memory_order_release); }
-
-} // namespace benchmark_allocation_instrumentation
-
-void *operator new(std::size_t size) {
-  const size_t actual_size = size == 0 ? 1 : size;
-  void *memory = std::malloc(actual_size);
-  if (!memory)
-    throw std::bad_alloc();
-  benchmark_allocation_instrumentation::record(
-      benchmark_allocation_instrumentation::Kind::Scalar, size);
-  return memory;
-}
-
-void *operator new[](std::size_t size) {
-  const size_t actual_size = size == 0 ? 1 : size;
-  void *memory = std::malloc(actual_size);
-  if (!memory)
-    throw std::bad_alloc();
-  benchmark_allocation_instrumentation::record(
-      benchmark_allocation_instrumentation::Kind::Array, size);
-  return memory;
-}
-
-void *aligned_allocate(std::size_t size, std::align_val_t alignment,
-                       benchmark_allocation_instrumentation::Kind kind) {
-  const size_t align = static_cast<size_t>(alignment);
-  const size_t actual_size = size == 0 ? 1 : size;
-  if (actual_size > std::numeric_limits<size_t>::max() - (align - 1))
-    throw std::bad_alloc();
-  const size_t rounded_size = ((actual_size + align - 1) / align) * align;
-  void *memory = std::aligned_alloc(align, rounded_size);
-  if (!memory)
-    throw std::bad_alloc();
-  benchmark_allocation_instrumentation::record(kind, size);
-  return memory;
-}
-
-void *operator new(std::size_t size, std::align_val_t alignment) {
-  return aligned_allocate(
-      size, alignment,
-      benchmark_allocation_instrumentation::Kind::AlignedScalar);
-}
-
-void *operator new[](std::size_t size, std::align_val_t alignment) {
-  return aligned_allocate(
-      size, alignment,
-      benchmark_allocation_instrumentation::Kind::AlignedArray);
-}
-
-// Keep the malloc/free boundary opaque to GCC's mismatched-new-delete warning:
-// these are the matching deallocators for the benchmark-only replacement new
-// overloads above, rather than frees of storage owned by the system new.
-#if defined(__GNUC__) || defined(__clang__)
-__attribute__((noinline))
-#endif
-void deallocate_instrumented_memory(void *memory) noexcept {
-  std::free(memory);
-}
-
-void operator delete(void *memory) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-void operator delete[](void *memory) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-void operator delete(void *memory, std::size_t) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-void operator delete[](void *memory, std::size_t) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-void operator delete(void *memory, std::align_val_t) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-void operator delete[](void *memory, std::align_val_t) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-void operator delete(void *memory, std::size_t, std::align_val_t) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-void operator delete[](void *memory, std::size_t, std::align_val_t) noexcept {
-  deallocate_instrumented_memory(memory);
-}
-#endif
 
 namespace {
 
@@ -904,64 +791,19 @@ uint64_t current_rss_kib() {
   return 0;
 }
 
-struct PerfAccumulator {
-  std::array<uint64_t, csplendor::perf::COUNTER_COUNT> values{};
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  std::array<uint64_t, benchmark_allocation_instrumentation::kKindCount>
-      allocation_calls{};
-  std::array<uint64_t, benchmark_allocation_instrumentation::kKindCount>
-      allocation_bytes{};
-#endif
-
-  void add(const csplendor::perf::Snapshot &snapshot) noexcept {
-    for (size_t index = 0; index < values.size(); ++index)
-      values[index] += snapshot.values[index];
-  }
-
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  void add_allocations() noexcept {
-    for (size_t index = 0; index < allocation_calls.size(); ++index) {
-      allocation_calls[index] +=
-          benchmark_allocation_instrumentation::calls[index].load(
-              std::memory_order_relaxed);
-      allocation_bytes[index] +=
-          benchmark_allocation_instrumentation::bytes[index].load(
-              std::memory_order_relaxed);
-    }
-  }
-#endif
-};
-
 struct Result {
   uint64_t operations = 0;
   uint64_t elapsed_ns = 0;
   uint64_t digest = kDigestOffset;
   JsonObject counters;
   JsonObject semantics;
-  PerfAccumulator perf;
 };
 
 template <typename Function>
-uint64_t time_once(Function &&function, PerfAccumulator &perf) {
-  csplendor::perf::reset();
+uint64_t time_once(Function &&function) {
   const auto started = Clock::now();
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  benchmark_allocation_instrumentation::reset_and_enable();
-  try {
-    function();
-  } catch (...) {
-    benchmark_allocation_instrumentation::disable();
-    throw;
-  }
-  benchmark_allocation_instrumentation::disable();
-#else
   function();
-#endif
   const auto finished = Clock::now();
-  perf.add(csplendor::perf::snapshot());
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  perf.add_allocations();
-#endif
   return static_cast<uint64_t>(
       std::chrono::duration_cast<std::chrono::nanoseconds>(finished - started)
           .count());
@@ -982,8 +824,7 @@ Result benchmark_loop(const Arguments &arguments, Function &&function) {
         for (uint64_t index = 0; index < arguments.iterations; ++index)
           digest = function(index, digest);
         result.digest = digest;
-      },
-      result.perf);
+      });
   benchmark_sink ^= result.digest;
   return result;
 }
@@ -1117,8 +958,7 @@ Result benchmark_transitions(const Arguments &arguments,
                 corpus[(completed + index) % corpus.size()];
             digest = operation(games[index], entry, digest);
           }
-        },
-        result.perf);
+        });
     completed += batch;
   }
   result.digest = digest;
@@ -1236,8 +1076,7 @@ Result run_random_selfplay(const Arguments &arguments) {
       [&] {
         result.digest =
             perform(arguments.iterations, arguments.seed, resets, nullptr);
-      },
-      result.perf);
+      });
   uint64_t verification_resets = 0;
   const uint64_t verification_digest = perform(
       arguments.iterations, arguments.seed, verification_resets, &final_hash);
@@ -1440,7 +1279,7 @@ Result run_v5_selfplay(const Arguments &arguments) {
   benchmark_sink ^= perform(arguments.warmup);
   Result result;
   result.operations = arguments.iterations;
-  result.elapsed_ns = time_once([&] { result.digest = perform(arguments.iterations); }, result.perf);
+  result.elapsed_ns = time_once([&] { result.digest = perform(arguments.iterations); });
   benchmark_sink ^= result.digest;
   return result;
 }
@@ -1454,14 +1293,11 @@ Result run_board_copy_restore(const Arguments &arguments,
   const uint64_t expected_hash = game.board.hash();
   Result result =
       benchmark_loop(arguments, [&](uint64_t index, uint64_t digest) {
-        CSPLENDOR_PERF_INC(BoardSnapshotCopies);
         const Board previous = game.board;
         const uint64_t code = codes[index % codes.size()];
         if (!game.apply_action_code_trusted(code, false))
           throw std::runtime_error("copy/restore transition failed");
         digest = direct_state_digest(digest, game);
-        CSPLENDOR_PERF_INC(BoardRestores);
-        CSPLENDOR_PERF_INC(SolverBoardRollbacks);
         game.board = previous;
         return digest;
       });
@@ -1487,13 +1323,11 @@ SolverBenchmarkKey make_solver_benchmark_key(
     const csplendor::solver_internal::HiddenOutcomeCatalog &catalog, int depth,
     const csplendor::solver_internal::RevealSearchState *search_state = nullptr,
     bool root_independent = false) {
-  CSPLENDOR_PERF_INC(SolverStateKeyCalls);
   const Board &board = game.board;
   CardSet unseen;
   CardSet acquired_hidden;
   uint64_t board_hash = 0;
   if (search_state != nullptr && search_state->active()) {
-    CSPLENDOR_PERF_INC(SolverRevealStateFastKeyReads);
     unseen = search_state->remaining_all();
     acquired_hidden = root_independent ? CardSet{}
                                        : search_state->acquired_hidden();
@@ -1600,12 +1434,9 @@ Result run_solver_tt(const Arguments &arguments,
   Result result =
       benchmark_loop(arguments, [&](uint64_t index, uint64_t digest) {
         const SolverBenchmarkExactKey &lookup_key = keys[index % keys.size()];
-        CSPLENDOR_PERF_TT_PROBE_SCOPE(probe_scope);
         const auto found = table.find(lookup_key);
-        CSPLENDOR_PERF_TT_PROBE_FINISH(probe_scope);
         if (found == table.end())
           throw std::runtime_error("solver TT expected lookup miss");
-        CSPLENDOR_PERF_INC(SolverTtHits);
         ++hit_count;
         const SolverBenchmarkEntry &entry = found->second;
         digest = digest_u64(digest, static_cast<uint8_t>(entry.status()));
@@ -1619,7 +1450,6 @@ Result run_solver_tt(const Arguments &arguments,
 
         const SolverBenchmarkExactKey &store_key =
             keys[(index * 17 + 3) % keys.size()];
-        CSPLENDOR_PERF_INC(SolverTtStores);
         table.insert_or_assign(store_key, make_entry(index + keys.size()));
         return digest_u64(digest, table.size());
       });
@@ -1678,8 +1508,7 @@ Result run_visible_solver(const Arguments &arguments, const Fixture &fixture) {
         VisibleOnlySolver solver(arguments.iterations,
                                  arguments.time_limit_seconds);
         search = solver.solve(fixture.game);
-      },
-      result.perf);
+      });
   result.operations = search.stats.nodes;
   result.digest = digest_visible_result(search);
   result.counters.integer("requested_node_limit", arguments.iterations);
@@ -1864,8 +1693,7 @@ Result run_exact_reveal(const Arguments &arguments, const Fixture &fixture) {
         } else {
           search = solver->solve(fixture.game);
         }
-      },
-      result.perf);
+      });
   // The public split_root API materializes proof_ordered_actions followed by
   // every proof outcome.  Probe it with an independent unlimited solver so
   // neither the timed solver nor its persistent cache/statistics are changed.
@@ -2009,61 +1837,7 @@ MoveListBoundaryObservables observe_move_list_boundaries() {
   return observable;
 }
 
-struct CloneAllocationObservables {
-  bool available = false;
-  uint64_t full_calls = 0;
-  uint64_t full_bytes = 0;
-  uint64_t light_calls = 0;
-  uint64_t light_bytes = 0;
-};
-
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-template <typename CloneFunction>
-std::pair<uint64_t, uint64_t>
-measure_clone_allocations(CloneFunction &&clone_function) {
-  benchmark_allocation_instrumentation::reset_and_enable();
-  try {
-    {
-      const Game clone = clone_function();
-      benchmark_sink ^= clone.board.hash();
-    }
-  } catch (...) {
-    benchmark_allocation_instrumentation::disable();
-    throw;
-  }
-  benchmark_allocation_instrumentation::disable();
-  uint64_t calls = 0;
-  uint64_t bytes = 0;
-  for (size_t index = 0;
-       index < benchmark_allocation_instrumentation::kKindCount; ++index) {
-    calls += benchmark_allocation_instrumentation::calls[index].load(
-        std::memory_order_relaxed);
-    bytes += benchmark_allocation_instrumentation::bytes[index].load(
-        std::memory_order_relaxed);
-  }
-  return {calls, bytes};
-}
-#endif
-
-CloneAllocationObservables observe_clone_allocations(const Fixture &fixture) {
-  CloneAllocationObservables observable;
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  observable.available = true;
-  const auto full =
-      measure_clone_allocations([&fixture] { return fixture.game.clone(); });
-  observable.full_calls = full.first;
-  observable.full_bytes = full.second;
-  const auto light = measure_clone_allocations(
-      [&fixture] { return fixture.game.clone_light(); });
-  observable.light_calls = light.first;
-  observable.light_bytes = light.second;
-#else
-  (void)fixture;
-#endif
-  return observable;
-}
-
-Result run_layout_probe(const Arguments &, const Fixture &fixture) {
+Result run_layout_probe(const Arguments &, const Fixture &) {
   const MoveListBoundaryObservables move_lists = observe_move_list_boundaries();
   const csplendor::solver_internal::SolverTtLayoutMetrics solver_tt =
       csplendor::solver_internal::solver_tt_layout_metrics();
@@ -2100,17 +1874,7 @@ Result run_layout_probe(const Arguments &, const Fixture &fixture) {
         digest = digest_u64(digest, move_lists.editor_retained);
         digest = digest_u64(digest, move_lists.editor_saturated ? 1 : 0);
         result.digest = digest;
-      },
-      result.perf);
-
-  const CloneAllocationObservables clones = observe_clone_allocations(fixture);
-  result.digest = digest_u64(result.digest, clones.available ? 1 : 0);
-  if (clones.available) {
-    result.digest = digest_u64(result.digest, clones.full_calls);
-    result.digest = digest_u64(result.digest, clones.full_bytes);
-    result.digest = digest_u64(result.digest, clones.light_calls);
-    result.digest = digest_u64(result.digest, clones.light_bytes);
-  }
+      });
 
   result.semantics.integer("sizeof_action", sizeof(Action));
   result.semantics.integer("sizeof_move_list", sizeof(MoveList));
@@ -2168,55 +1932,12 @@ Result run_layout_probe(const Arguments &, const Fixture &fixture) {
   result.semantics.string(
       "move_list_overflow_attempts_unavailable_reason",
       "production enumeration stops at MAX_MOVES before post-cap attempts");
-  result.semantics.boolean("clone_allocation_counts_available",
-                           clones.available);
-  if (clones.available) {
-    result.semantics.integer("clone_full_allocation_calls", clones.full_calls);
-    result.semantics.integer("clone_full_allocation_bytes", clones.full_bytes);
-    result.semantics.integer("clone_light_allocation_calls",
-                             clones.light_calls);
-    result.semantics.integer("clone_light_allocation_bytes",
-                             clones.light_bytes);
-  } else {
-    result.semantics.string("clone_allocation_counts_unavailable_reason",
-                            "requires CSPLENDOR_PERF_INSTRUMENTATION build");
-  }
   benchmark_sink ^= result.digest;
   return result;
 }
 
-void append_perf_counters(Result &result) {
-#ifdef CSPLENDOR_PERF_INSTRUMENTATION
-  result.counters.boolean("instrumentation_enabled", true);
-  constexpr std::array<const char *,
-                       benchmark_allocation_instrumentation::kKindCount>
-      allocation_names = {"global_new", "global_new_array",
-                          "global_aligned_new", "global_aligned_new_array"};
-  uint64_t total_allocation_calls = 0;
-  uint64_t total_allocation_bytes = 0;
-  for (size_t index = 0; index < allocation_names.size(); ++index) {
-    result.counters.integer(std::string(allocation_names[index]) + "_calls",
-                            result.perf.allocation_calls[index]);
-    result.counters.integer(std::string(allocation_names[index]) + "_bytes",
-                            result.perf.allocation_bytes[index]);
-    total_allocation_calls += result.perf.allocation_calls[index];
-    total_allocation_bytes += result.perf.allocation_bytes[index];
-  }
-  result.counters.integer("global_allocation_calls", total_allocation_calls);
-  result.counters.integer("global_allocation_bytes", total_allocation_bytes);
-  for (size_t index = 0; index < result.perf.values.size(); ++index) {
-    const auto counter = static_cast<csplendor::perf::Counter>(index);
-    result.counters.integer(csplendor::perf::counter_name(counter),
-                            result.perf.values[index]);
-  }
-#else
-  result.counters.boolean("instrumentation_enabled", false);
-#endif
-}
-
 void emit_result(const std::string &workload, const Arguments &arguments,
                  const Fixture &fixture, Result result) {
-  append_perf_counters(result);
   result.semantics.boolean("correct", true);
   result.semantics.string("fixture_category", fixture.category);
   result.semantics.string("fixture_construction", fixture.construction);

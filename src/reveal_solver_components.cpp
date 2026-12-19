@@ -1,9 +1,7 @@
 #include "reveal_solver_components.h"
 
 #include "card_data.h"
-#include "perf_counters.h"
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <tuple>
 #include <utility>
@@ -43,24 +41,20 @@ const CardSet &HiddenOutcomeCatalog::hidden_at(int level) const noexcept {
 
 bool HiddenOutcomeCatalog::is_claimed(const Board &board,
                                       int card_id) noexcept {
-  CSPLENDOR_PERF_INC(SolverIsClaimedCalls);
   if (card_id < 0 || card_id >= CARD_COUNT)
     return false;
   for (int player = 0; player < Board::NUM_PLAYERS; ++player) {
-    CSPLENDOR_PERF_INC(SolverIsClaimedComparisons);
     if (board.players[player].purchased_cards.contains(card_id))
       return true;
   }
   for (int level = 0; level < 3; ++level) {
     for (int slot = 0; slot < Board::CARDS_PER_LEVEL; ++slot) {
-      CSPLENDOR_PERF_INC(SolverIsClaimedComparisons);
       if (board.visible[level][slot] == card_id)
         return true;
     }
   }
   for (int player = 0; player < Board::NUM_PLAYERS; ++player) {
     for (int slot = 0; slot < Board::MAX_RESERVED; ++slot) {
-      CSPLENDOR_PERF_INC(SolverIsClaimedComparisons);
       if (board.players[player].reserved[slot] == card_id)
         return true;
     }
@@ -88,7 +82,6 @@ HiddenOutcomeCatalog::unseen_cards(const Board &board) const noexcept {
   CardSet result;
   for (int level = 0; level < 3; ++level) {
     for (uint8_t card_id : board.decks[level]) {
-      CSPLENDOR_PERF_INC(SolverScannedDeckCards);
       result.add(card_id);
     }
   }
@@ -100,7 +93,6 @@ HiddenOutcomeCatalog::acquired_hidden_cards(const Board &board) const noexcept {
   CardSet result;
   for (int player = 0; player < Board::NUM_PLAYERS; ++player) {
     for (uint8_t card_id : board.players[player].purchased_cards) {
-      CSPLENDOR_PERF_INC(SolverScannedPurchasedIds);
       if (is_initially_hidden(card_id))
         result.add(card_id);
     }
@@ -259,9 +251,7 @@ uint64_t RevealSearchState::deck_order_hash(const Board &board) noexcept {
 bool RevealSearchState::initialize(
     const Game &game, const HiddenOutcomeCatalog &catalog) noexcept {
   deactivate();
-  if (!config::incremental_reveal_search_state_enabled ||
-      !canonical_root(game.board)) {
-    CSPLENDOR_PERF_INC(SolverRevealStateFallbackInitializations);
+  if (!canonical_root(game.board)) {
     return false;
   }
 
@@ -280,14 +270,9 @@ bool RevealSearchState::initialize(
       Zobrist::get_instance(), game.board.turn);
   if ((exact_hash ^ deck_order_hash_ ^ turn_hash) != rule_hash_) {
     deactivate();
-    CSPLENDOR_PERF_INC(SolverRevealStateFallbackInitializations);
     return false;
   }
   active_ = true;
-  CSPLENDOR_PERF_INC(SolverRevealStateFastInitializations);
-#ifdef CSPLENDOR_VERIFY_REVEAL_SEARCH_STATE
-  verify_or_abort(game.board, catalog);
-#endif
   return true;
 }
 
@@ -380,10 +365,6 @@ void RevealSearchState::observe_after(
   }
   rule_hash_ = board.cached_hash ^ deck_order_hash_ ^
                Board::exact_turn_salt(Zobrist::get_instance(), board.turn);
-  CSPLENDOR_PERF_INC(SolverRevealStateTransitions);
-#ifdef CSPLENDOR_VERIFY_REVEAL_SEARCH_STATE
-  verify_or_abort(board, catalog);
-#endif
 }
 
 bool RevealSearchState::move_deck_card_to_back(Board &board, int level,
@@ -472,39 +453,6 @@ bool RevealSearchState::matches_reference(
          board.compute_set_deck_search_hash() == rule_hash_;
 }
 
-void RevealSearchState::verify_or_abort(
-    const Board &board, const HiddenOutcomeCatalog &catalog) const noexcept {
-  if (!active_)
-    return;
-  CSPLENDOR_PERF_INC(SolverRevealStateOracleChecks);
-  if (matches_reference(board, catalog))
-    return;
-  CSPLENDOR_PERF_INC(SolverRevealStateOracleFailures);
-#ifdef CSPLENDOR_VERIFY_REVEAL_SEARCH_STATE
-  const uint64_t exact_hash_oracle = board.compute_hash_uncached();
-  const uint64_t deck_hash_oracle = deck_order_hash(board);
-  const uint64_t rule_hash_oracle = board.compute_set_deck_search_hash();
-  const bool exact_hash_matches =
-      board.hash_valid && board.cached_hash == exact_hash_oracle;
-  const bool deck_hash_matches = deck_hash_oracle == deck_order_hash_;
-  const bool rule_hash_matches = rule_hash_oracle == rule_hash_;
-  std::fprintf(stderr,
-               "RevealSearchState oracle mismatch: exact_hash=%d "
-               "deck_hash=%d rule_hash=%d cached=%llu exact=%llu "
-               "deck=%llu deck_oracle=%llu rule=%llu rule_oracle=%llu "
-               "turn=%u\n",
-               exact_hash_matches, deck_hash_matches, rule_hash_matches,
-               static_cast<unsigned long long>(board.cached_hash),
-               static_cast<unsigned long long>(exact_hash_oracle),
-               static_cast<unsigned long long>(deck_order_hash_),
-               static_cast<unsigned long long>(deck_hash_oracle),
-               static_cast<unsigned long long>(rule_hash_),
-               static_cast<unsigned long long>(rule_hash_oracle),
-               static_cast<unsigned>(board.turn));
-#endif
-  std::abort();
-}
-
 void RevealSearchState::deactivate() noexcept {
   for (CardSet &cards : remaining_by_level_)
     cards.clear();
@@ -517,15 +465,8 @@ void RevealSearchState::deactivate() noexcept {
 }
 
 void RevealSearchState::runtime_fallback(const char *reason) noexcept {
-  CSPLENDOR_PERF_INC(SolverRevealStateRuntimeFallbacks);
-#ifdef CSPLENDOR_VERIFY_REVEAL_SEARCH_STATE
-  CSPLENDOR_PERF_INC(SolverRevealStateOracleFailures);
-  std::fprintf(stderr, "RevealSearchState runtime fallback: %s\n", reason);
-  std::abort();
-#else
   (void)reason;
   deactivate();
-#endif
 }
 
 bool OracleActionMetadata::less_than(
